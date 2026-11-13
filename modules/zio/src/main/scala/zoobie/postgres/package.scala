@@ -3,6 +3,9 @@ package zoobie
 import zio.Scope
 import zio.ZIO
 
+import java.util.Properties
+import java.util.concurrent.TimeUnit
+
 package object postgres {
 
   def pool(
@@ -17,20 +20,28 @@ package object postgres {
     poolConfig: ConnectionPoolConfig,
   ): ZIO[Scope, Nothing, ConnectionPool] = {
 
-    val create = createConnection(config).map { conn =>
-      /** see [[net.postgis.jdbc.DriverWrapper.TypesAdder80]] */
-      conn.addDataType("box2d", classOf[net.postgis.jdbc.PGbox2d])
-      conn.addDataType("box3d", classOf[net.postgis.jdbc.PGbox3d])
-      conn.addDataType("geometry", classOf[net.postgis.jdbc.PGgeometryLW])
-      conn.addDataType("geography", classOf[net.postgis.jdbc.PGgeographyLW])
-      conn
+    val create = createConnection(config).flatMap { conn =>
+      ZIO.attempt {
+        // see net.postgis.jdbc.DriverWrapper.TypesAdder80
+        conn.addDataType("box2d", classOf[net.postgis.jdbc.PGbox2d])
+        conn.addDataType("box3d", classOf[net.postgis.jdbc.PGbox3d])
+        conn.addDataType("geometry", classOf[net.postgis.jdbc.PGgeometryLW])
+        conn.addDataType("geography", classOf[net.postgis.jdbc.PGgeographyLW])
+        conn
+      }.mapError(DatabaseError.Connection(_)).onError(_ => JdbcConnection.close(conn))
     }
 
     ConnectionPool.create(create, poolConfig)
   }
 
-  private def createConnection(config: PostgreSQLConnectionConfig) = ZIO.attemptBlocking {
-    val host = new org.postgresql.util.HostSpec(config.host, config.port)
-    new org.postgresql.jdbc.PgConnection(Array(host), config.props, config.url)
-  }.mapError(DatabaseError.Connection(_))
+  private[postgres] def hostSpec(props: Properties) = new org.postgresql.util.HostSpec(
+    org.postgresql.PGProperty.PG_HOST.getOrDefault(props),
+    org.postgresql.PGProperty.PG_PORT.getInt(props),
+    org.postgresql.PGProperty.LOCAL_SOCKET_ADDRESS.getOrDefault(props),
+  )
+
+  private def createConnection(config: PostgreSQLConnectionConfig) =
+    JdbcConnection.connect(config.props, TimeUnit.SECONDS) { props =>
+      new org.postgresql.jdbc.PgConnection(Array(hostSpec(props)), props, config.url)
+    }
 }
