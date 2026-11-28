@@ -2,6 +2,10 @@ package zoobie.mysql
 
 import java.util.Properties
 
+/**
+ * @param properties
+ *   additional driver properties, these override any defaults
+ */
 final case class MySQLConnectionConfig(
   host: String,
   port: Int = 3306,
@@ -23,6 +27,10 @@ final case class MySQLConnectionConfig(
     // ConnectionProxy rolls back every connection returned to the pool with auto-commit off, so
     // this avoids a round trip on return when that connection has no open transaction.
     p.setProperty("useLocalTransactionState", "true")
+
+    // The driver default of 0 waits forever for the socket to connect, while the attempt holds
+    // a pool slot and a blocking thread. Matches the PostgreSQL driver default of 10 seconds.
+    p.setProperty("connectTimeout", "10000") // milliseconds
 
     properties.foreachEntry { case (k, v) => p.setProperty(k, v) }
 
