@@ -31,4 +31,6 @@ class ReadDerivedInstance[A](m: Mirror.ProductOf[A], typeclasses: => List[Read[?
     val values = Read.build(instances)(rs, i)
     m.fromProduct(Tuple.fromArray(values))
   }
+  override private[doobie] def unsafeGetOpt(rs: ResultSet, i: Int, tracker: Read.NullTracker) =
+    Read.buildOpt(instances)(rs, i, tracker).map(values => () => m.fromProduct(Tuple.fromArray(values())))
 }

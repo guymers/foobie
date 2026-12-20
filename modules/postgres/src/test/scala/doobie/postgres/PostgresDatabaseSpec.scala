@@ -11,6 +11,7 @@ import zio.test.TestAspect
 import zio.test.ZIOSpec
 import zoobie.ConnectionPoolConfig
 import zoobie.DatabaseError
+import zoobie.Password
 import zoobie.Transactor
 import zoobie.postgres.PostgreSQLConnectionConfig
 
@@ -43,7 +44,7 @@ object PostgresDatabaseSpec {
     host = "localhost",
     database = "world",
     username = "postgres",
-    password = "password",
+    password = Password("password"),
     applicationName = "doobie",
   )
 

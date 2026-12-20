@@ -221,9 +221,9 @@ object analysis {
           ColumnTypeError(n + 1, j, n1, p)
         case (Ior.Both((j, n1), p), n)
             if (p.jdbcType === JdbcType.JavaObject || p.jdbcType === JdbcType.Other) && !j.fold(
-              _ => None,
-              a => Some(a.schemaTypes.head),
-            ).contains_(p.vendorTypeName) =>
+              _ => false,
+              a => a.schemaTypes.exists(_ === p.vendorTypeName),
+            ) =>
           ColumnTypeError(n + 1, j, n1, p)
       }
 

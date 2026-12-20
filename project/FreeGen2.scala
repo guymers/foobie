@@ -100,7 +100,7 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
       method.getGenericParameterTypes.toList.map(toScalaType)
 
     def ctparams: String = {
-      val ss = (method.getGenericParameterTypes.toList.flatMap(tparams) ++ tparams(method.getGenericReturnType)).toSet
+      val ss = (method.getGenericParameterTypes.toList.flatMap(tparams) ++ tparams(method.getGenericReturnType)).distinct
       if (ss.isEmpty) "" else ss.mkString("[", ", ", "]")
     }
 
@@ -127,21 +127,6 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
     def args: String =
       "abcdefghijklmnopqrstuvwxyz".toList.take(cparams.length).mkString(", ")
 
-    // Pattern to match the constructor
-    def pat: String =
-      cparams match {
-        case Nil => s"object $cname"
-        case ps => s"class  $cname(${cargs.mkString(", ")})"
-      }
-
-    // Case clause mapping this constructor to the corresponding primitive action
-    def prim(sname: String): String =
-      if (cargs.isEmpty) {
-        s"case $cname => primitive(_.$mname)"
-      } else {
-        s"case $cname($args) => primitive(_.$mname($args))"
-      }
-
     // Smart constructor
     def lifted(ioname: String): String =
       if (cargs.isEmpty) {
@@ -154,12 +139,6 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
       if (cargs.isEmpty) s"|      def $mname: F[$ret]"
       else s"|      def $mname$ctparams(${cargs.mkString(", ")}): F[$ret]"
 
-    def stub: String =
-      if (cargs.isEmpty) s"""|      def $mname: F[$ret] = sys.error("Not implemented: $mname")"""
-      else s"""|      def $mname$ctparams(${cargs.mkString(
-          ", ",
-        )}): F[$ret] = sys.error("Not implemented: $mname$ctparams(${cparams.mkString(", ")})")"""
-
     def kleisliImpl(oname: String): String =
       if (cargs.isEmpty) s"|    override def $mname: Kleisli[M, $oname, $ret] = primitive(_.$mname)"
       else s"|    override def $mname$ctparams(${cargs.mkString(", ")}) = primitive(_.$mname($args))"
@@ -169,7 +148,7 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
   // This class, plus any superclasses and interfaces, "all the way up"
   def closure(c: Class[?]): List[Class[?]] =
     (c :: (Option(c.getSuperclass).toList ++ c.getInterfaces.toList).flatMap(closure)).distinct
-      .filterNot(_.getName == "java.lang.AutoCloseable") // not available in jdk1.6
+      .filterNot(_.getName == "java.lang.AutoCloseable") // JDBC interfaces already declare close()
       .filterNot(_.getName == "java.lang.Object") // we don't want .equals, etc.
 
   extension (m: Method) {
@@ -201,14 +180,25 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
   }
 
   // All types referenced by all methods on A, superclasses, interfaces, etc.
-  def imports[A](using ev: ClassTag[A]): List[String] = {
-    (renameImport(ev.runtimeClass) :: ctors.map(_.method).flatMap { m =>
-      m.getReturnType :: m.getParameterTypes.toList
-    }.map { t =>
+  def imports[A](using ev: ClassTag[A]): List[String] =
+    methodImports(ev.runtimeClass, ctors.map(_.method).flatMap(m => m.getReturnType :: m.getParameterTypes.toList))
+
+  def kleisliImports[A](using ev: ClassTag[A]): List[String] =
+    methodImports(
+      ev.runtimeClass,
+      ctors.map(_.method).flatMap { m =>
+        val params = m.getParameterTypes.toList
+        if (params.isEmpty) List(m.getReturnType) else params
+      },
+    )
+
+  private def methodImports(owner: Class[?], types: List[Class[?]]): List[String] = {
+    (renameImport(owner) :: types.map { t =>
       if (t.isArray) t.getComponentType else t
     }.filterNot { t =>
       t.isPrimitive ||
       t == classOf[Object] ||
+      t.getName == "java.util.Map" ||
       t.getSimpleName == "Class" ||
       t.getSimpleName == "String"
     }.map { c =>
@@ -272,7 +262,6 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
     |      def handleErrorWith[A](fa: ${ioname}[A])(f: Throwable => ${ioname}[A]): F[A]
     |      def monotonic: F[FiniteDuration]
     |      def realTime: F[FiniteDuration]
-    |      def delay[A](thunk: => A): F[A]
     |      def suspend[A](hint: Sync.Type)(thunk: => A): F[A]
     |      def forceR[A, B](fa: ${ioname}[A])(fb: ${ioname}[B]): F[B]
     |      def uncancelable[A](body: Poll[${ioname}] => ${ioname}[A]): F[A]
@@ -438,7 +427,6 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
        |    override def raiseError[A](e: Throwable): $klesA = outer.raiseError(e)
        |    override def monotonic: ${kles("FiniteDuration")} = outer.monotonic[${sname}]
        |    override def realTime: ${kles("FiniteDuration")} = outer.realTime[${sname}]
-       |    override def delay[A](thunk: => A): $klesA = outer.delay(thunk)
        |    override def suspend[A](hint: Sync.Type)(thunk: => A): $klesA = outer.suspend(hint)(thunk)
        |    override def canceled: $klesUnit = outer.canceled[${sname}]
        |
@@ -460,8 +448,6 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
     val oname = c.getSimpleName // original name, without name mapping
     val sname = toScalaType(c)
     val opname = s"${oname}Op"
-    val ioname = s"${oname}IO"
-    val mname = oname.toLowerCase
     s"lazy val ${oname}Interpreter: ${opname} ~> ([A] =>> Kleisli[M, $sname, A]) = new ${oname}Interpreter { }"
   }
 
@@ -481,7 +467,7 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
       |import cats.free.Free
       |import scala.concurrent.duration.FiniteDuration
       |
-      |${managed.flatMap(c => imports(using ClassTag(c))).distinct.sorted.mkString("\n")}
+      |${managed.flatMap(c => kleisliImports(using ClassTag(c))).distinct.sorted.mkString("\n")}
       |
       |${managed.map(_.getSimpleName).map(c => s"import ${pkg}.${c.toLowerCase}.{ ${c}IO, ${c}Op }").mkString("\n")}
       |
@@ -496,15 +482,7 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
       |  ${managed.map(interpreterDef).mkString("\n  ")}
       |
       |  // Some methods are common to all interpreters and can be overridden to change behavior globally.
-      |  def primitive[J, A](f: J => A): Kleisli[M, J, A] = Kleisli { a =>
-      |    // primitive JDBC methods throw exceptions and so do we when reading values
-      |    // so catch any non-fatal exceptions and lift them into the effect
-      |    try {
-      |      syncM.blocking(f(a))
-      |    } catch {
-      |      case e if scala.util.control.NonFatal(e) => syncM.raiseError(e)
-      |    }
-      |  }
+      |  def primitive[J, A](f: J => A): Kleisli[M, J, A] = Kleisli(a => syncM.blocking(f(a)))
       |  def raw[J, A](f: J => A): Kleisli[M, J, A] = primitive(f)
       |  def raiseError[J, A](e: Throwable): Kleisli[M, J, A] = Kleisli(_ => syncM.raiseError(e))
       |  def monotonic[J]: Kleisli[M, J, FiniteDuration] = Kleisli(_ => syncM.monotonic)
@@ -566,9 +544,9 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
 
   private def printToFile(base: File, name: String, data: String) = {
     val file = new File(base, name)
-    val pw = new java.io.PrintWriter(file)
-    pw.println(data)
-    pw.close()
+    val pw = new java.io.PrintWriter(file, java.nio.charset.StandardCharsets.UTF_8)
+    try pw.println(data)
+    finally pw.close()
     file
   }
 

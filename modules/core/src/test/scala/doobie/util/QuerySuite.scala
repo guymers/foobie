@@ -246,6 +246,49 @@ object QuerySuite extends H2DatabaseSpec {
         assertTrue(result == (Vector(1, 2), 2, List(Vector(3, 4), Vector(5))))
       }
     },
+    test("iteratorWithChunkSize rejects non-positive chunkSize") {
+      for {
+        zero <- numbers.iteratorWithChunkSize[Vector](0).transact.either
+        neg <- numbers.iteratorWithChunkSize[Vector](-1).transact.either
+      } yield {
+        assertTrue(zero.left.exists(_.isInstanceOf[IllegalArgumentException])) &&
+        assertTrue(neg.left.exists(_.isInstanceOf[IllegalArgumentException]))
+      }
+    },
+    test("iteratorWithChunkSize can be closed early") {
+      val program = numbers.iteratorWithChunkSize[Vector](2).flatMap { i =>
+        FC.delay {
+          val first = i.next()
+          i.close()
+          (first, i.hasNext)
+        }
+      }
+      program.transact.map { result =>
+        assertTrue(result == (Vector(1, 2), false))
+      }
+    },
+    test("iteratorWithChunkSize closes on decode failure") {
+      val failing = numbers
+        .map { n =>
+          if (n == 2) throw new RuntimeException("boom")
+          else n
+        }
+      val program = failing.iteratorWithChunkSize[Vector](2).flatMap { i =>
+        FC.delay {
+          val err =
+            try {
+              val _ = i.next()
+              None
+            } catch {
+              case e: RuntimeException => Some(e.getMessage)
+            }
+          (err, i.hasNext)
+        }
+      }
+      program.transact.map { result =>
+        assertTrue(result == (Some("boom"), false))
+      }
+    },
   )
 
 }

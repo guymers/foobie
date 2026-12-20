@@ -32,7 +32,7 @@ trait ToFragmentOps {
       if (fa.isEmpty) 0L.pure[ConnectionIO]
       else {
         val data = foldToString(fa)
-        PHC.pgGetCopyAPI(PFCM.copyIn(f.query[Unit].sql, new StringReader(data)))
+        PHC.pgGetCopyAPI(PFCM.delay(new StringReader(data)).flatMap(PFCM.copyIn(f.query[Unit].sql, _)))
       }
     }
 
@@ -58,7 +58,7 @@ trait ToFragmentOps {
             case (copyIn, Resource.ExitCase.Succeeded) =>
               PHC.embed(copyIn, PFCI.endCopy).flatMap(numRowsRef.set)
             case (copyIn, _) =>
-              PHC.embed(copyIn, PFCI.cancelCopy)
+              PHC.embed(copyIn, PFCI.isActive.flatMap(active => if (active) PFCI.cancelCopy else PFCI.unit))
           }.flatMap { copyIn =>
             byteStream.chunks.evalMap(bytes =>
               PHC.embed(copyIn, PFCI.writeToCopy(bytes.toArray, 0, bytes.size)),

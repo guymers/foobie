@@ -33,4 +33,4 @@ trait MatcherChecks[M[_]] extends funsuite.AnyFunSuite
   }
 }
 
-class IOMatcherCheck extends MatcherChecks[IO] with IOChecker
+class IOMatcherCheck extends MatcherChecks[IO] with IOAnalysisMatchers

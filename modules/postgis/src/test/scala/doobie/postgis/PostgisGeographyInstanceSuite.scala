@@ -41,7 +41,7 @@ object PostgisGeographyInstanceSuite extends PostgisDatabaseSpec {
     p
   }
 
-  override val spec = suite("PostgisGeometryInstances")(
+  override val spec = suite("PostgisGeographyInstances")(
     suiteGetPut("GEOGRAPHY(POINT)", genPoint),
     suiteGetPut("GEOGRAPHY(LINESTRING)", genLineString),
     suiteGetPut("GEOGRAPHY(POLYGON)", genPolygon),
