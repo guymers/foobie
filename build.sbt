@@ -174,7 +174,6 @@ lazy val modules = project.in(file("project/.root"))
   .settings(noPublishSettings)
   .aggregate(
     free, core,
-    h2, `h2-circe`,
     mysql,
     postgres, `postgres-circe`, postgis,
     hikari,
@@ -304,27 +303,6 @@ lazy val mysql = module("mysql")
   )
   .dependsOn(core % "compile->compile;test->test", zio % "test->compile")
 
-lazy val h2 = module("h2")
-  .settings(
-    libraryDependencies ++= Seq(
-      "com.h2database" % "h2" % h2Version,
-
-      "dev.zio" %% "zio-interop-cats" % zioInteropCats % Test,
-      "dev.zio" %% "zio-test" % zioVersion % Test,
-      "dev.zio" %% "zio-test-sbt" % zioVersion % Test,
-    )
-  )
-  .dependsOn(core)
-
-lazy val `h2-circe` = module("h2-circe")
-  .settings(
-    libraryDependencies ++= Seq(
-      "io.circe" %% "circe-core" % circeVersion,
-      "io.circe" %% "circe-parser" % circeVersion,
-    )
-  )
-  .dependsOn(core, h2 % "compile->compile;test->test")
-
 lazy val hikari = module("hikari")
   .settings(
     libraryDependencies ++= Seq(
@@ -362,10 +340,12 @@ lazy val weaver = module("weaver")
   .settings(
     libraryDependencies ++= Seq(
       "com.disneystreaming" %% "weaver-cats" % weaverVersion,
+
+      "com.h2database" % "h2" % h2Version % Test,
     ),
     testFrameworks += new TestFramework("weaver.framework.CatsEffect"),
   )
-  .dependsOn(core, h2 % "test->test")
+  .dependsOn(core)
 
 lazy val zio = module("zio")
   .settings(moduleName := "zoobie")
@@ -405,9 +385,10 @@ lazy val example = project.in(file("modules/example"))
   .settings(
     libraryDependencies ++= Seq(
       "co.fs2" %% "fs2-io" % fs2Version,
+      "com.h2database" % "h2" % h2Version,
     )
   )
-  .dependsOn(core, postgres, scalatest, hikari, h2)
+  .dependsOn(core, postgres, scalatest, hikari)
 
 lazy val bench = project.in(file("modules/bench"))
   .settings(commonSettings)

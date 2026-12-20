@@ -363,11 +363,11 @@ object transactor {
      * [[java.sql.DriverManager]] is unbounded and will happily allocate new
      * connections until server resources are exhausted. It is usually
      * preferable to use a [[Transactor]] backed by a [[javax.sql.DataSource]]
-     * with an underlying bounded connection pool (as with `H2Transactor` and
-     * `HikariTransactor` for instance). Blocking operations are executed on an
-     * unbounded cached daemon thread pool by default, so you are also at risk
-     * of exhausting system threads. TL;DR this is fine for console apps but
-     * don't use it for a web application.
+     * with an underlying bounded connection pool (as with `HikariTransactor`
+     * for instance). Blocking operations are executed on an unbounded cached
+     * daemon thread pool by default, so you are also at risk of exhausting
+     * system threads. TL;DR this is fine for console apps but don't use it for
+     * a web application.
      * @group Constructors
      */
     def fromDriverManager[M[_]] = new FromDriverManagerUnapplied[M]
