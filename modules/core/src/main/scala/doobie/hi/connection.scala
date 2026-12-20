@@ -6,10 +6,13 @@ package doobie.hi
 
 import cats.Foldable
 import cats.data.Ior
+import cats.effect.kernel.MonadCancel
+import cats.effect.kernel.Outcome
 import cats.effect.kernel.syntax.monadCancel.*
 import cats.syntax.applicativeError.*
 import cats.syntax.apply.*
 import cats.syntax.foldable.*
+import cats.syntax.functor.*
 import doobie.FC
 import doobie.FCS
 import doobie.FDMD
@@ -51,6 +54,7 @@ object connection {
 
   @SuppressWarnings(Array(
     "org.wartremover.warts.MutableDataStructures",
+    "org.wartremover.warts.Throw",
     "org.wartremover.warts.Var",
     "org.wartremover.warts.While",
   ))
@@ -58,27 +62,60 @@ object connection {
     ps: PreparedStatement,
     rs: ResultSet,
     chunkSize: Int,
-  )(using A: Read[A], factory: Factory[A, F[A]]) extends Iterator[F[A]] {
+  )(using A: Read[A], factory: Factory[A, F[A]]) extends Iterator[F[A]] with AutoCloseable {
 
     private var nextChunk = Option.empty[F[A]]
-    private var exhausted = false
+    private var closed = false
 
-    private def close(): Unit =
-      try rs.close()
-      finally ps.close()
+    private def closeResources(): Unit =
+      if (!closed) {
+        closed = true
+        val rsErr =
+          try {
+            rs.close()
+            None
+          } catch {
+            case t: Throwable => Some(t)
+          }
+        try ps.close()
+        catch {
+          case t: Throwable =>
+            rsErr match {
+              case Some(e) =>
+                e.addSuppressed(t)
+                throw e
+              case None =>
+                throw t
+            }
+        }
+        rsErr.foreach(throw _)
+      }
+
+    override def close(): Unit = {
+      nextChunk = None
+      closeResources()
+    }
 
     private def loadChunk(): Unit =
-      if (nextChunk.isEmpty && !exhausted) {
+      if (nextChunk.isEmpty && !closed) {
         val b = factory.newBuilder
         var n = chunkSize
-        while (n > 0 && rs.next()) {
-          val _ = b += A.unsafeGet(rs, 1)
-          n -= 1
+        try {
+          while (n > 0 && rs.next()) {
+            val _ = b += A.unsafeGet(rs, 1)
+            n -= 1
+          }
+        } catch {
+          case t: Throwable =>
+            try close()
+            catch {
+              case closeErr: Throwable => t.addSuppressed(closeErr)
+            }
+            throw t
         }
         nextChunk = Option.when(n < chunkSize)(b.result())
         if (n > 0) {
-          exhausted = true
-          close()
+          closeResources()
         }
       }
 
@@ -87,7 +124,6 @@ object connection {
       nextChunk.nonEmpty
     }
 
-    @SuppressWarnings(Array("org.wartremover.warts.Throw"))
     override def next() = {
       loadChunk()
       nextChunk match {
@@ -142,15 +178,28 @@ object connection {
    * given `PreparedStatementIO` action, and return results via an `Iterator`.
    * The iterator must be consumed while the connection that created it remains
    * open. Rows are read lazily from the result set in groups of `chunkSize`.
+   * Call `close()` if consumption stops before exhaustion.
    * @group Prepared Statements
    */
   def iterator[F[_], A: Read](sql: String, prep: PreparedStatementIO[Unit], chunkSize: Int)(using
     Factory[A, F[A]],
-  ): ConnectionIO[Iterator[F[A]]] =
-    FC.prepareStatement(sql).flatMap { ps =>
-      FC.embed(ps, FPS.setFetchSize(chunkSize) *> prep *> FPS.executeQuery)
-        .handleErrorWith(e => FC.embed(ps, FPS.close) *> FC.raiseError(e))
-        .map(new ChunkedResultSetIterator[F, A](ps, _, chunkSize))
+  ): ConnectionIO[Iterator[F[A]] & AutoCloseable] =
+    if (chunkSize <= 0) {
+      FC.raiseError(new IllegalArgumentException(s"chunkSize must be positive, was ${chunkSize.toString}"))
+    } else {
+      MonadCancel[ConnectionIO].uncancelable { poll =>
+        FC.prepareStatement(sql).flatMap { ps =>
+          poll(FC.embed(ps, FPS.setFetchSize(chunkSize) *> prep *> FPS.executeQuery))
+            .guaranteeCase {
+              case Outcome.Succeeded(_) => FC.unit
+              case Outcome.Errored(e) =>
+                FC.embed(ps, FPS.close).handleErrorWith(closeErr => FC.delay(e.addSuppressed(closeErr)))
+              case Outcome.Canceled() =>
+                FC.embed(ps, FPS.close).attempt.void
+            }
+            .map(new ChunkedResultSetIterator[F, A](ps, _, chunkSize))
+        }
+      }
     }
 
   /**
@@ -225,7 +274,8 @@ object connection {
     HC.getMetaData(FDMD.getSQLKeywords),
     prepareStatement(sql) { (params, columns).tupled },
   ).mapN { case (driver, sqlKeywords, (p, c)) =>
-    Analysis(driver, sqlKeywords.split(',').filter(_.nonEmpty).toSet, sql, p, c)
+    val keywords = Option(sqlKeywords).fold(Set.empty[String])(_.split(',').filter(_.nonEmpty).toSet)
+    Analysis(driver, keywords, sql, p, c)
   }
 
   /** @group Statements */

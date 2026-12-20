@@ -134,7 +134,7 @@ object PostgresTypesSuite extends PostgresDatabaseSpec {
     skip("json"),
 
     // 8.15 Arrays
-    suiteGetPut[List[Boolean]]("bit[]", Gen.listOfBounded(0, 10)(Gen.boolean)),
+    suiteGetPut[List[Boolean]]("boolean[]", Gen.listOfBounded(0, 10)(Gen.boolean)),
     suiteGetPut[List[Short]]("smallint[]", Gen.listOfBounded(0, 10)(Gen.short)),
     suiteGetPut[List[Int]]("integer[]", Gen.listOfBounded(0, 10)(Gen.int)),
     suiteGetPut[List[Long]]("bigint[]", Gen.listOfBounded(0, 10)(Gen.long)),

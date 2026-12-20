@@ -29,7 +29,7 @@ object FragmentExample extends IOApp.Simple {
     // Three Option[Fragment] filter conditions.
     val f1 = name.map(s => fr"name LIKE $s")
     val f2 = pop.map(n => fr"population > $n")
-    val f3 = codes.toNel.map(cs => fr"code IN (${commas(cs)}")
+    val f3 = codes.toNel.map(cs => fr"code IN (${commas(cs)})")
 
     // Our final query
     val q: Fragment = fr"""

@@ -47,21 +47,63 @@ trait Read[A] { self =>
 
   def unsafeGet(rs: ResultSet, i: Int): A
 
+  @SuppressWarnings(Array("org.wartremover.warts.Var", "org.wartremover.warts.While"))
+  private[doobie] def unsafeGetOpt(rs: ResultSet, i: Int, tracker: Read.NullTracker): Option[() => A] = {
+    var allNull = true
+    var nonNullableIsNull = false
+    var _i = i
+    val iterator = gets.iterator
+    while (iterator.hasNext && (!nonNullableIsNull || (tracker.needScan && allNull))) {
+      val (get, n) = iterator.next()
+      get.unsafeGetNullable(rs, _i) match {
+        case None =>
+          if (n == Nullability.NoNulls) nonNullableIsNull = true
+        case Some(_) =>
+          allNull = false
+      }
+      _i = _i + 1
+    }
+    if (!allNull) tracker.sawNonNull = true
+    if (nonNullableIsNull) None else Some(() => unsafeGet(rs, i))
+  }
+
   final def get: ResultSetIO[A] = FRS.raw(unsafeGet(_, 1))
 
   final def map[B](f: A => B): Read[B] = new Read[B] {
     override val gets = self.gets
     override def unsafeGet(rs: ResultSet, i: Int) = f(self.unsafeGet(rs, i))
+    override private[doobie] def unsafeGetOpt(rs: ResultSet, i: Int, tracker: Read.NullTracker) =
+      self.unsafeGetOpt(rs, i, tracker).map(a => () => f(a()))
   }
 
   final def ap[B](ff: Read[A => B]): Read[B] = new Read[B] {
     override val gets = ff.gets ++ self.gets
     override def unsafeGet(rs: ResultSet, i: Int) = ff.unsafeGet(rs, i)(self.unsafeGet(rs, i + ff.gets.size))
+    override private[doobie] def unsafeGetOpt(rs: ResultSet, i: Int, tracker: Read.NullTracker) =
+      ff.unsafeGetOpt(rs, i, tracker) match {
+        case Some(f) =>
+          self.unsafeGetOpt(rs, i + ff.gets.size, tracker).map(a => () => f()(a()))
+        case None =>
+          if (tracker.needScan && !tracker.sawNonNull) {
+            val _ = self.unsafeGetOpt(rs, i + ff.gets.size, tracker)
+          }
+          None
+      }
   }
 
   final def map2[B, Z](fb: Read[B])(f: (A, B) => Z): Read[Z] = new Read[Z] {
     override val gets = self.gets ++ fb.gets
     override def unsafeGet(rs: ResultSet, i: Int) = f(self.unsafeGet(rs, i), fb.unsafeGet(rs, i + self.gets.size))
+    override private[doobie] def unsafeGetOpt(rs: ResultSet, i: Int, tracker: Read.NullTracker) =
+      self.unsafeGetOpt(rs, i, tracker) match {
+        case Some(a) =>
+          fb.unsafeGetOpt(rs, i + self.gets.size, tracker).map(b => () => f(a(), b()))
+        case None =>
+          if (tracker.needScan && !tracker.sawNonNull) {
+            val _ = fb.unsafeGetOpt(rs, i + self.gets.size, tracker)
+          }
+          None
+      }
   }
 
   final def product[B](fb: Read[B]): Read[(A, B)] = map2(fb) { case t @ (_, _) => t }
@@ -101,18 +143,37 @@ object Read extends Read1 {
   given unit: Read[Unit] = new Read[Unit] {
     override val gets = ArraySeq.empty
     override def unsafeGet(rs: ResultSet, i: Int) = ()
+    override private[doobie] def unsafeGetOpt(rs: ResultSet, i: Int, tracker: Read.NullTracker) = Some(() => ())
   }
 
   given fromGet[A](using G: Get[A]): Read[A] = new Read[A] {
     override val gets = ArraySeq((G, NoNulls))
     override def unsafeGet(rs: ResultSet, i: Int) = G.unsafeGetNonNullable(rs, i)
+    override private[doobie] def unsafeGetOpt(rs: ResultSet, i: Int, tracker: Read.NullTracker) =
+      G.unsafeGetNullable(rs, i) match {
+        case Some(v) =>
+          tracker.sawNonNull = true
+          Some(() => v)
+        case None =>
+          None
+      }
   }
 
   given fromGetOption[A](using G: Get[A], ev: A <:!< Option[?]): Read[Option[A]] = {
     new Read[Option[A]] {
       override val gets = ArraySeq((G, Nullable))
       override def unsafeGet(rs: ResultSet, i: Int) = G.unsafeGetNullable(rs, i)
+      override private[doobie] def unsafeGetOpt(rs: ResultSet, i: Int, tracker: Read.NullTracker) = {
+        val v = G.unsafeGetNullable(rs, i)
+        if (v.isDefined) tracker.sawNonNull = true
+        Some(() => v)
+      }
     }
+  }
+
+  @SuppressWarnings(Array("org.wartremover.warts.Var"))
+  private[doobie] final class NullTracker(val needScan: Boolean) {
+    var sawNonNull: Boolean = false
   }
 
   @SuppressWarnings(Array(
@@ -132,6 +193,37 @@ object Read extends Read1 {
     }
     arr.result()
   }
+
+  @SuppressWarnings(Array(
+    "org.wartremover.warts.MutableDataStructures",
+    "org.wartremover.warts.Var",
+    "org.wartremover.warts.While",
+  ))
+  private[doobie] def buildOpt(instances: Iterable[Read[?]])(
+    rs: ResultSet,
+    index: Int,
+    tracker: NullTracker,
+  ): Option[() => Array[Any]] = {
+    var i = index
+    var ok = true
+    val arr = mutable.ArrayBuilder.make[() => Any]
+    val it = instances.iterator
+    while (it.hasNext && (ok || (tracker.needScan && !tracker.sawNonNull))) {
+      val instance = it.next()
+      instance.unsafeGetOpt(rs, i, tracker) match {
+        case Some(a) if ok =>
+          val _ = arr.addOne(a)
+        case None =>
+          ok = false
+        case _ =>
+      }
+      i = i + instance.gets.size
+    }
+    if (ok) {
+      val thunks = arr.result()
+      Some(() => thunks.map(_()))
+    } else None
+  }
 }
 
 sealed trait Read1 extends ReadDerive { this: Read.type =>
@@ -139,27 +231,23 @@ sealed trait Read1 extends ReadDerive { this: Read.type =>
   given optional[A](using R: Read[A], ev: A <:!< Option[?]): Read[Option[A]] = {
     new Read[Option[A]] {
       override val gets = R.gets.map { case (g, _) => (g, Nullable) }
-      @SuppressWarnings(Array("org.wartremover.warts.Var", "org.wartremover.warts.While"))
-      override def unsafeGet(rs: ResultSet, i: Int) = {
-        // if first item is null or gets is empty => return None
-        var allNull = true
-        var nonNullableIsNull = false
 
-        var _i = i
-        val iterator = R.gets.iterator
-        while (iterator.hasNext && !nonNullableIsNull) {
-          val (get, n) = iterator.next()
-          get.unsafeGetNullable(rs, _i) match {
-            case None =>
-              if (n == Nullability.NoNulls) nonNullableIsNull = true
-            case Some(_) =>
-              allNull = false
+      private def readOptional(rs: ResultSet, i: Int, outer: Option[Read.NullTracker]): () => Option[A] = {
+        val inner = new Read.NullTracker(needScan = outer.exists(!_.sawNonNull))
+        val result = R.unsafeGetOpt(rs, i, inner)
+        if (inner.sawNonNull) outer.foreach(_.sawNonNull = true)
+        if (inner.sawNonNull) {
+          result match {
+            case Some(a) => () => Option(a())
+            case None => () => None
           }
-          _i = _i + 1
-        }
-
-        if (allNull || nonNullableIsNull) None else Option(R.unsafeGet(rs, i))
+        } else () => None
       }
+
+      override def unsafeGet(rs: ResultSet, i: Int) = readOptional(rs, i, None)()
+
+      override private[doobie] def unsafeGetOpt(rs: ResultSet, i: Int, tracker: Read.NullTracker) =
+        Some(readOptional(rs, i, Some(tracker)))
     }
   }
 }

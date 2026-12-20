@@ -6,11 +6,16 @@ package doobie.util
 
 import cats.syntax.apply.*
 import doobie.H2DatabaseSpec
+import doobie.enumerated.Nullability
 import doobie.syntax.string.*
 import doobie.test.illTyped
 import doobie.util.meta.Meta
 import zio.test.assertCompletes
 import zio.test.assertTrue
+
+import java.sql.ResultSet
+import java.util.concurrent.atomic.AtomicInteger
+import scala.collection.immutable.ArraySeq
 
 object ReadSuite extends H2DatabaseSpec {
 
@@ -142,6 +147,82 @@ object ReadSuite extends H2DatabaseSpec {
         case class Bar(a: String, foo: Foo) derives Read
       """)
       assertCompletes
+    },
+    test("Read.optional decodes each column at most once") {
+      val decodes = new AtomicInteger(0)
+      given Get[Int] = Meta[Int].get.map { n =>
+        val _ = decodes.incrementAndGet()
+        n
+      }
+      case class Pair(a: Int, b: Int) derives Read
+      for {
+        some <- fr"SELECT 1, 2".query[Option[Pair]].unique.transact
+        afterSome = decodes.get()
+        none <- fr"SELECT 1, NULL".query[Option[Pair]].unique.transact
+        afterNone = decodes.get()
+      } yield {
+        assertTrue(some == Some(Pair(1, 2))) &&
+        assertTrue(afterSome == 2) &&
+        assertTrue(none == None) &&
+        assertTrue(afterNone == 3)
+      }
+    },
+    test("Read.optional preserves non-null tracking across nested optional reads") {
+      for {
+        a <- fr"SELECT NULL, 1, NULL".query[Option[(Option[(Int, Int)], Option[Int])]].unique.transact
+        b <- fr"SELECT NULL, NULL, NULL".query[Option[(Option[(Int, Int)], Option[Int])]].unique.transact
+        c <- fr"SELECT 1, NULL, NULL".query[Option[(Option[(Int, Int)], Option[Int])]].unique.transact
+        d <- fr"SELECT 99, NULL, 1, NULL".query[Option[(Int, Option[(Option[(Int, Int)], Option[Int])])]].unique.transact
+      } yield {
+        assertTrue(a == Some((None, None))) &&
+        assertTrue(b == None) &&
+        assertTrue(c == Some((None, None))) &&
+        assertTrue(d == Some((99, Some((None, None)))))
+      }
+    },
+    test("Read.optional does not invoke map on all-null rows") {
+      case class Domain(value: Int)
+      given Read[Domain] = Read[Option[Int]].map {
+        case Some(v) => Domain(v)
+        case None => throw new IllegalStateException("unexpected None")
+      }
+      case class Wrapper(domain: Domain, label: Option[String]) derives Read
+      for {
+        absent <- fr"SELECT NULL".query[Option[Domain]].unique.transact
+        present <- fr"SELECT 42".query[Option[Domain]].unique.transact
+        absentWrapper <- fr"SELECT NULL, NULL".query[Option[Wrapper]].unique.transact
+        presentWrapper <- fr"SELECT 42, NULL".query[Option[Wrapper]].unique.transact
+        nestedAbsent <- fr"SELECT NULL, 1".query[Option[(Option[Domain], Option[Int])]].unique.transact
+      } yield {
+        assertTrue(absent == None) &&
+        assertTrue(present == Some(Domain(42))) &&
+        assertTrue(absentWrapper == None) &&
+        assertTrue(presentWrapper == Some(Wrapper(Domain(42), None))) &&
+        assertTrue(nestedAbsent == Some((None, Some(1))))
+      }
+    },
+    test("Read.optional allows all-null and zero-column custom reads inside present products") {
+      case class NullableText(value: Option[String])
+      given Read[NullableText] = new Read[NullableText] {
+        override val gets = ArraySeq((Get[String], Nullability.Nullable))
+        override def unsafeGet(rs: ResultSet, i: Int) = NullableText(Get[String].unsafeGetNullable(rs, i))
+      }
+      case object Marker
+      given Read[Marker.type] = new Read[Marker.type] {
+        override val gets = ArraySeq.empty
+        override def unsafeGet(rs: ResultSet, i: Int) = Marker
+      }
+      for {
+        presentNullable <- fr"SELECT NULL, 1".query[Option[(NullableText, Int)]].unique.transact
+        absentNullable <- fr"SELECT NULL, NULL".query[Option[(NullableText, Option[Int])]].unique.transact
+        presentZero <- fr"SELECT 1".query[Option[(Marker.type, Int)]].unique.transact
+        absentZero <- fr"SELECT 1".query[Option[Marker.type]].unique.transact
+      } yield {
+        assertTrue(presentNullable == Some((NullableText(None), 1))) &&
+        assertTrue(absentNullable == None) &&
+        assertTrue(presentZero == Some((Marker, 1))) &&
+        assertTrue(absentZero == None)
+      }
     },
   )
 

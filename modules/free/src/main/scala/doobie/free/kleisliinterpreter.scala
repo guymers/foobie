@@ -87,8 +87,7 @@ class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
   lazy val NClobInterpreter: NClobOp ~> ([A] =>> Kleisli[M, NClob, A]) = new NClobInterpreter {}
   lazy val BlobInterpreter: BlobOp ~> ([A] =>> Kleisli[M, Blob, A]) = new BlobInterpreter {}
   lazy val ClobInterpreter: ClobOp ~> ([A] =>> Kleisli[M, Clob, A]) = new ClobInterpreter {}
-  lazy val DatabaseMetaDataInterpreter: DatabaseMetaDataOp ~> ([A] =>> Kleisli[M, DatabaseMetaData, A]) =
-    new DatabaseMetaDataInterpreter {}
+  lazy val DatabaseMetaDataInterpreter: DatabaseMetaDataOp ~> ([A] =>> Kleisli[M, DatabaseMetaData, A]) = new DatabaseMetaDataInterpreter {}
   lazy val DriverInterpreter: DriverOp ~> ([A] =>> Kleisli[M, Driver, A]) = new DriverInterpreter {}
   lazy val RefInterpreter: RefOp ~> ([A] =>> Kleisli[M, Ref, A]) = new RefInterpreter {}
   lazy val SQLDataInterpreter: SQLDataOp ~> ([A] =>> Kleisli[M, SQLData, A]) = new SQLDataInterpreter {}
@@ -96,22 +95,12 @@ class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
   lazy val SQLOutputInterpreter: SQLOutputOp ~> ([A] =>> Kleisli[M, SQLOutput, A]) = new SQLOutputInterpreter {}
   lazy val ConnectionInterpreter: ConnectionOp ~> ([A] =>> Kleisli[M, Connection, A]) = new ConnectionInterpreter {}
   lazy val StatementInterpreter: StatementOp ~> ([A] =>> Kleisli[M, Statement, A]) = new StatementInterpreter {}
-  lazy val PreparedStatementInterpreter: PreparedStatementOp ~> ([A] =>> Kleisli[M, PreparedStatement, A]) =
-    new PreparedStatementInterpreter {}
-  lazy val CallableStatementInterpreter: CallableStatementOp ~> ([A] =>> Kleisli[M, CallableStatement, A]) =
-    new CallableStatementInterpreter {}
+  lazy val PreparedStatementInterpreter: PreparedStatementOp ~> ([A] =>> Kleisli[M, PreparedStatement, A]) = new PreparedStatementInterpreter {}
+  lazy val CallableStatementInterpreter: CallableStatementOp ~> ([A] =>> Kleisli[M, CallableStatement, A]) = new CallableStatementInterpreter {}
   lazy val ResultSetInterpreter: ResultSetOp ~> ([A] =>> Kleisli[M, ResultSet, A]) = new ResultSetInterpreter {}
 
   // Some methods are common to all interpreters and can be overridden to change behavior globally.
-  def primitive[J, A](f: J => A): Kleisli[M, J, A] = Kleisli { a =>
-    // primitive JDBC methods throw exceptions and so do we when reading values
-    // so catch any non-fatal exceptions and lift them into the effect
-    try {
-      syncM.blocking(f(a))
-    } catch {
-      case e if scala.util.control.NonFatal(e) => syncM.raiseError(e)
-    }
-  }
+  def primitive[J, A](f: J => A): Kleisli[M, J, A] = Kleisli(a => syncM.blocking(f(a)))
   def raw[J, A](f: J => A): Kleisli[M, J, A] = primitive(f)
   def raiseError[J, A](e: Throwable): Kleisli[M, J, A] = Kleisli(_ => syncM.raiseError(e))
   def monotonic[J]: Kleisli[M, J, FiniteDuration] = Kleisli(_ => syncM.monotonic)
@@ -121,31 +110,25 @@ class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
   def canceled[J]: Kleisli[M, J, Unit] = Kleisli(_ => syncM.canceled)
 
   // for operations using free structures we call the interpreter recursively
-  def handleErrorWith[G[_], J, A](interpreter: G ~> ([A] =>> Kleisli[M, J, A]))(fa: Free[G, A])(f: Throwable => Free[
-    G,
-    A,
-  ]): Kleisli[M, J, A] = Kleisli { j =>
+  def handleErrorWith[G[_], J, A](interpreter: G ~> ([X] =>> Kleisli[M, J, X]))(fa: Free[G, A])(f: Throwable => Free[G, A]): Kleisli[M, J, A] = Kleisli { j =>
     syncM.handleErrorWith(fa.foldMap(interpreter).run(j))(f.andThen(_.foldMap(interpreter).run(j)))
   }
-  def forceR[G[_], J, A, B](interpreter: G ~> ([A] =>> Kleisli[M, J, A]))(fa: Free[G, A])(fb: Free[G, B]): Kleisli[M, J, B] =
-    Kleisli { j =>
-      syncM.forceR(fa.foldMap(interpreter).run(j))(fb.foldMap(interpreter).run(j))
-    }
+  def forceR[G[_], J, A, B](interpreter: G ~> ([X] =>> Kleisli[M, J, X]))(fa: Free[G, A])(fb: Free[G, B]): Kleisli[M, J, B] = Kleisli { j =>
+    syncM.forceR(fa.foldMap(interpreter).run(j))(fb.foldMap(interpreter).run(j))
+  }
   def uncancelable[G[_], J, A](
-    interpreter: G ~> ([A] =>> Kleisli[M, J, A]),
-    capture: Poll[M] => Poll[[A] =>> Free[G, A]],
-  )(body: Poll[[A] =>> Free[G, A]] => Free[G, A]): Kleisli[M, J, A] = Kleisli { j =>
+    interpreter: G ~> ([X] =>> Kleisli[M, J, X]),
+    capture: Poll[M] => Poll[[X] =>> Free[G, X]],
+  )(body: Poll[[X] =>> Free[G, X]] => Free[G, A]): Kleisli[M, J, A] = Kleisli { j =>
     syncM.uncancelable(body.compose(capture).andThen(_.foldMap(interpreter).run(j)))
   }
   @SuppressWarnings(Array("org.wartremover.warts.AsInstanceOf"))
-  def poll[G[_], J, A](interpreter: G ~> ([A] =>> Kleisli[M, J, A]))(mpoll: Any, fa: Free[G, A]): Kleisli[M, J, A] =
-    Kleisli { j =>
-      mpoll.asInstanceOf[Poll[M]].apply(fa.foldMap(interpreter).run(j))
-    }
-  def onCancel[G[_], J, A](interpreter: G ~> ([A] =>> Kleisli[M, J, A]))(fa: Free[G, A], fin: Free[G, Unit]): Kleisli[M, J, A] =
-    Kleisli { j =>
-      syncM.onCancel(fa.foldMap(interpreter).run(j), fin.foldMap(interpreter).run(j))
-    }
+  def poll[G[_], J, A](interpreter: G ~> ([X] =>> Kleisli[M, J, X]))(mpoll: Any, fa: Free[G, A]): Kleisli[M, J, A] = Kleisli { j =>
+    mpoll.asInstanceOf[Poll[M]].apply(fa.foldMap(interpreter).run(j))
+  }
+  def onCancel[G[_], J, A](interpreter: G ~> ([X] =>> Kleisli[M, J, X]))(fa: Free[G, A], fin: Free[G, Unit]): Kleisli[M, J, A] = Kleisli { j =>
+    syncM.onCancel(fa.foldMap(interpreter).run(j), fin.foldMap(interpreter).run(j))
+  }
   def embed[J, A](e: Embedded[A]): Kleisli[M, J, A] = e match {
     case Embedded.NClob(j, fa) => Kleisli(_ => fa.foldMap(NClobInterpreter).run(j))
     case Embedded.Blob(j, fa) => Kleisli(_ => fa.foldMap(BlobInterpreter).run(j))
@@ -172,16 +155,13 @@ class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
     override def raiseError[A](e: Throwable): Kleisli[M, NClob, A] = outer.raiseError(e)
     override def monotonic: Kleisli[M, NClob, FiniteDuration] = outer.monotonic[NClob]
     override def realTime: Kleisli[M, NClob, FiniteDuration] = outer.realTime[NClob]
-    override def delay[A](thunk: => A): Kleisli[M, NClob, A] = outer.delay(thunk)
     override def suspend[A](hint: Sync.Type)(thunk: => A): Kleisli[M, NClob, A] = outer.suspend(hint)(thunk)
     override def canceled: Kleisli[M, NClob, Unit] = outer.canceled[NClob]
 
     // for operations using NClobIO we must call ourself recursively
-    override def handleErrorWith[A](fa: NClobIO[A])(f: Throwable => NClobIO[A]): Kleisli[M, NClob, A] =
-      outer.handleErrorWith(this)(fa)(f)
+    override def handleErrorWith[A](fa: NClobIO[A])(f: Throwable => NClobIO[A]): Kleisli[M, NClob, A] = outer.handleErrorWith(this)(fa)(f)
     override def forceR[A, B](fa: NClobIO[A])(fb: NClobIO[B]): Kleisli[M, NClob, B] = outer.forceR(this)(fa)(fb)
-    override def uncancelable[A](body: Poll[NClobIO] => NClobIO[A]): Kleisli[M, NClob, A] =
-      outer.uncancelable(this, doobie.free.nclob.capturePoll)(body)
+    override def uncancelable[A](body: Poll[NClobIO] => NClobIO[A]): Kleisli[M, NClob, A] = outer.uncancelable(this, doobie.free.nclob.capturePoll)(body)
     override def poll[A](poll: Any, fa: NClobIO[A]): Kleisli[M, NClob, A] = outer.poll(this)(poll, fa)
     override def onCancel[A](fa: NClobIO[A], fin: NClobIO[Unit]): Kleisli[M, NClob, A] = outer.onCancel(this)(fa, fin)
 
@@ -210,16 +190,13 @@ class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
     override def raiseError[A](e: Throwable): Kleisli[M, Blob, A] = outer.raiseError(e)
     override def monotonic: Kleisli[M, Blob, FiniteDuration] = outer.monotonic[Blob]
     override def realTime: Kleisli[M, Blob, FiniteDuration] = outer.realTime[Blob]
-    override def delay[A](thunk: => A): Kleisli[M, Blob, A] = outer.delay(thunk)
     override def suspend[A](hint: Sync.Type)(thunk: => A): Kleisli[M, Blob, A] = outer.suspend(hint)(thunk)
     override def canceled: Kleisli[M, Blob, Unit] = outer.canceled[Blob]
 
     // for operations using BlobIO we must call ourself recursively
-    override def handleErrorWith[A](fa: BlobIO[A])(f: Throwable => BlobIO[A]): Kleisli[M, Blob, A] =
-      outer.handleErrorWith(this)(fa)(f)
+    override def handleErrorWith[A](fa: BlobIO[A])(f: Throwable => BlobIO[A]): Kleisli[M, Blob, A] = outer.handleErrorWith(this)(fa)(f)
     override def forceR[A, B](fa: BlobIO[A])(fb: BlobIO[B]): Kleisli[M, Blob, B] = outer.forceR(this)(fa)(fb)
-    override def uncancelable[A](body: Poll[BlobIO] => BlobIO[A]): Kleisli[M, Blob, A] =
-      outer.uncancelable(this, doobie.free.blob.capturePoll)(body)
+    override def uncancelable[A](body: Poll[BlobIO] => BlobIO[A]): Kleisli[M, Blob, A] = outer.uncancelable(this, doobie.free.blob.capturePoll)(body)
     override def poll[A](poll: Any, fa: BlobIO[A]): Kleisli[M, Blob, A] = outer.poll(this)(poll, fa)
     override def onCancel[A](fa: BlobIO[A], fin: BlobIO[Unit]): Kleisli[M, Blob, A] = outer.onCancel(this)(fa, fin)
 
@@ -246,16 +223,13 @@ class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
     override def raiseError[A](e: Throwable): Kleisli[M, Clob, A] = outer.raiseError(e)
     override def monotonic: Kleisli[M, Clob, FiniteDuration] = outer.monotonic[Clob]
     override def realTime: Kleisli[M, Clob, FiniteDuration] = outer.realTime[Clob]
-    override def delay[A](thunk: => A): Kleisli[M, Clob, A] = outer.delay(thunk)
     override def suspend[A](hint: Sync.Type)(thunk: => A): Kleisli[M, Clob, A] = outer.suspend(hint)(thunk)
     override def canceled: Kleisli[M, Clob, Unit] = outer.canceled[Clob]
 
     // for operations using ClobIO we must call ourself recursively
-    override def handleErrorWith[A](fa: ClobIO[A])(f: Throwable => ClobIO[A]): Kleisli[M, Clob, A] =
-      outer.handleErrorWith(this)(fa)(f)
+    override def handleErrorWith[A](fa: ClobIO[A])(f: Throwable => ClobIO[A]): Kleisli[M, Clob, A] = outer.handleErrorWith(this)(fa)(f)
     override def forceR[A, B](fa: ClobIO[A])(fb: ClobIO[B]): Kleisli[M, Clob, B] = outer.forceR(this)(fa)(fb)
-    override def uncancelable[A](body: Poll[ClobIO] => ClobIO[A]): Kleisli[M, Clob, A] =
-      outer.uncancelable(this, doobie.free.clob.capturePoll)(body)
+    override def uncancelable[A](body: Poll[ClobIO] => ClobIO[A]): Kleisli[M, Clob, A] = outer.uncancelable(this, doobie.free.clob.capturePoll)(body)
     override def poll[A](poll: Any, fa: ClobIO[A]): Kleisli[M, Clob, A] = outer.poll(this)(poll, fa)
     override def onCancel[A](fa: ClobIO[A], fin: ClobIO[Unit]): Kleisli[M, Clob, A] = outer.onCancel(this)(fa, fin)
 
@@ -284,72 +258,53 @@ class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
     override def raiseError[A](e: Throwable): Kleisli[M, DatabaseMetaData, A] = outer.raiseError(e)
     override def monotonic: Kleisli[M, DatabaseMetaData, FiniteDuration] = outer.monotonic[DatabaseMetaData]
     override def realTime: Kleisli[M, DatabaseMetaData, FiniteDuration] = outer.realTime[DatabaseMetaData]
-    override def delay[A](thunk: => A): Kleisli[M, DatabaseMetaData, A] = outer.delay(thunk)
     override def suspend[A](hint: Sync.Type)(thunk: => A): Kleisli[M, DatabaseMetaData, A] = outer.suspend(hint)(thunk)
     override def canceled: Kleisli[M, DatabaseMetaData, Unit] = outer.canceled[DatabaseMetaData]
 
     // for operations using DatabaseMetaDataIO we must call ourself recursively
-    override def handleErrorWith[A](fa: DatabaseMetaDataIO[A])(
-      f: Throwable => DatabaseMetaDataIO[A],
-    ): Kleisli[M, DatabaseMetaData, A] = outer.handleErrorWith(this)(fa)(f)
-    override def forceR[A, B](fa: DatabaseMetaDataIO[A])(fb: DatabaseMetaDataIO[B]): Kleisli[M, DatabaseMetaData, B] =
-      outer.forceR(this)(fa)(fb)
-    override def uncancelable[A](
-      body: Poll[DatabaseMetaDataIO] => DatabaseMetaDataIO[A],
-    ): Kleisli[M, DatabaseMetaData, A] = outer.uncancelable(this, doobie.free.databasemetadata.capturePoll)(body)
-    override def poll[A](poll: Any, fa: DatabaseMetaDataIO[A]): Kleisli[M, DatabaseMetaData, A] =
-      outer.poll(this)(poll, fa)
-    override def onCancel[A](
-      fa: DatabaseMetaDataIO[A],
-      fin: DatabaseMetaDataIO[Unit],
-    ): Kleisli[M, DatabaseMetaData, A] = outer.onCancel(this)(fa, fin)
+    override def handleErrorWith[A](fa: DatabaseMetaDataIO[A])(f: Throwable => DatabaseMetaDataIO[A]): Kleisli[M, DatabaseMetaData, A] =
+      outer.handleErrorWith(this)(fa)(f)
+    override def forceR[A, B](fa: DatabaseMetaDataIO[A])(fb: DatabaseMetaDataIO[B]): Kleisli[M, DatabaseMetaData, B] = outer.forceR(this)(fa)(fb)
+    override def uncancelable[A](body: Poll[DatabaseMetaDataIO] => DatabaseMetaDataIO[A]): Kleisli[M, DatabaseMetaData, A] =
+      outer.uncancelable(this, doobie.free.databasemetadata.capturePoll)(body)
+    override def poll[A](poll: Any, fa: DatabaseMetaDataIO[A]): Kleisli[M, DatabaseMetaData, A] = outer.poll(this)(poll, fa)
+    override def onCancel[A](fa: DatabaseMetaDataIO[A], fin: DatabaseMetaDataIO[Unit]): Kleisli[M, DatabaseMetaData, A] = outer.onCancel(this)(fa, fin)
 
     // domain-specific operations are implemented in terms of `primitive`
     override def allProceduresAreCallable: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.allProceduresAreCallable)
     override def allTablesAreSelectable: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.allTablesAreSelectable)
-    override def autoCommitFailureClosesAllResultSets: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.autoCommitFailureClosesAllResultSets)
-    override def dataDefinitionCausesTransactionCommit: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.dataDefinitionCausesTransactionCommit)
-    override def dataDefinitionIgnoredInTransactions: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.dataDefinitionIgnoredInTransactions)
+    override def autoCommitFailureClosesAllResultSets: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.autoCommitFailureClosesAllResultSets)
+    override def dataDefinitionCausesTransactionCommit: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.dataDefinitionCausesTransactionCommit)
+    override def dataDefinitionIgnoredInTransactions: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.dataDefinitionIgnoredInTransactions)
     override def deletesAreDetected(a: Int) = primitive(_.deletesAreDetected(a))
-    override def doesMaxRowSizeIncludeBlobs: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.doesMaxRowSizeIncludeBlobs)
-    override def generatedKeyAlwaysReturned: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.generatedKeyAlwaysReturned)
+    override def doesMaxRowSizeIncludeBlobs: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.doesMaxRowSizeIncludeBlobs)
+    override def generatedKeyAlwaysReturned: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.generatedKeyAlwaysReturned)
     override def getAttributes(a: String, b: String, c: String, d: String) = primitive(_.getAttributes(a, b, c, d))
-    override def getBestRowIdentifier(a: String, b: String, c: String, d: Int, e: Boolean) =
-      primitive(_.getBestRowIdentifier(a, b, c, d, e))
+    override def getBestRowIdentifier(a: String, b: String, c: String, d: Int, e: Boolean) = primitive(_.getBestRowIdentifier(a, b, c, d, e))
     override def getCatalogSeparator: Kleisli[M, DatabaseMetaData, String] = primitive(_.getCatalogSeparator)
     override def getCatalogTerm: Kleisli[M, DatabaseMetaData, String] = primitive(_.getCatalogTerm)
     override def getCatalogs: Kleisli[M, DatabaseMetaData, ResultSet] = primitive(_.getCatalogs)
     override def getClientInfoProperties: Kleisli[M, DatabaseMetaData, ResultSet] = primitive(_.getClientInfoProperties)
-    override def getColumnPrivileges(a: String, b: String, c: String, d: String) =
-      primitive(_.getColumnPrivileges(a, b, c, d))
+    override def getColumnPrivileges(a: String, b: String, c: String, d: String) = primitive(_.getColumnPrivileges(a, b, c, d))
     override def getColumns(a: String, b: String, c: String, d: String) = primitive(_.getColumns(a, b, c, d))
     override def getConnection: Kleisli[M, DatabaseMetaData, Connection] = primitive(_.getConnection)
-    override def getCrossReference(a: String, b: String, c: String, d: String, e: String, f: String) =
-      primitive(_.getCrossReference(a, b, c, d, e, f))
+    override def getCrossReference(a: String, b: String, c: String, d: String, e: String, f: String) = primitive(_.getCrossReference(a, b, c, d, e, f))
     override def getDatabaseMajorVersion: Kleisli[M, DatabaseMetaData, Int] = primitive(_.getDatabaseMajorVersion)
     override def getDatabaseMinorVersion: Kleisli[M, DatabaseMetaData, Int] = primitive(_.getDatabaseMinorVersion)
     override def getDatabaseProductName: Kleisli[M, DatabaseMetaData, String] = primitive(_.getDatabaseProductName)
     override def getDatabaseProductVersion: Kleisli[M, DatabaseMetaData, String] = primitive(_.getDatabaseProductVersion)
-    override def getDefaultTransactionIsolation: Kleisli[M, DatabaseMetaData, Int] =
-      primitive(_.getDefaultTransactionIsolation)
+    override def getDefaultTransactionIsolation: Kleisli[M, DatabaseMetaData, Int] = primitive(_.getDefaultTransactionIsolation)
     override def getDriverMajorVersion: Kleisli[M, DatabaseMetaData, Int] = primitive(_.getDriverMajorVersion)
     override def getDriverMinorVersion: Kleisli[M, DatabaseMetaData, Int] = primitive(_.getDriverMinorVersion)
     override def getDriverName: Kleisli[M, DatabaseMetaData, String] = primitive(_.getDriverName)
     override def getDriverVersion: Kleisli[M, DatabaseMetaData, String] = primitive(_.getDriverVersion)
     override def getExportedKeys(a: String, b: String, c: String) = primitive(_.getExportedKeys(a, b, c))
     override def getExtraNameCharacters: Kleisli[M, DatabaseMetaData, String] = primitive(_.getExtraNameCharacters)
-    override def getFunctionColumns(a: String, b: String, c: String, d: String) =
-      primitive(_.getFunctionColumns(a, b, c, d))
+    override def getFunctionColumns(a: String, b: String, c: String, d: String) = primitive(_.getFunctionColumns(a, b, c, d))
     override def getFunctions(a: String, b: String, c: String) = primitive(_.getFunctions(a, b, c))
     override def getIdentifierQuoteString: Kleisli[M, DatabaseMetaData, String] = primitive(_.getIdentifierQuoteString)
     override def getImportedKeys(a: String, b: String, c: String) = primitive(_.getImportedKeys(a, b, c))
-    override def getIndexInfo(a: String, b: String, c: String, d: Boolean, e: Boolean) =
-      primitive(_.getIndexInfo(a, b, c, d, e))
+    override def getIndexInfo(a: String, b: String, c: String, d: Boolean, e: Boolean) = primitive(_.getIndexInfo(a, b, c, d, e))
     override def getJDBCMajorVersion: Kleisli[M, DatabaseMetaData, Int] = primitive(_.getJDBCMajorVersion)
     override def getJDBCMinorVersion: Kleisli[M, DatabaseMetaData, Int] = primitive(_.getJDBCMinorVersion)
     override def getMaxBinaryLiteralLength: Kleisli[M, DatabaseMetaData, Int] = primitive(_.getMaxBinaryLiteralLength)
@@ -375,8 +330,7 @@ class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
     override def getMaxUserNameLength: Kleisli[M, DatabaseMetaData, Int] = primitive(_.getMaxUserNameLength)
     override def getNumericFunctions: Kleisli[M, DatabaseMetaData, String] = primitive(_.getNumericFunctions)
     override def getPrimaryKeys(a: String, b: String, c: String) = primitive(_.getPrimaryKeys(a, b, c))
-    override def getProcedureColumns(a: String, b: String, c: String, d: String) =
-      primitive(_.getProcedureColumns(a, b, c, d))
+    override def getProcedureColumns(a: String, b: String, c: String, d: String) = primitive(_.getProcedureColumns(a, b, c, d))
     override def getProcedureTerm: Kleisli[M, DatabaseMetaData, String] = primitive(_.getProcedureTerm)
     override def getProcedures(a: String, b: String, c: String) = primitive(_.getProcedures(a, b, c))
     override def getPseudoColumns(a: String, b: String, c: String, d: String) = primitive(_.getPseudoColumns(a, b, c, d))
@@ -417,88 +371,54 @@ class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
     override def ownDeletesAreVisible(a: Int) = primitive(_.ownDeletesAreVisible(a))
     override def ownInsertsAreVisible(a: Int) = primitive(_.ownInsertsAreVisible(a))
     override def ownUpdatesAreVisible(a: Int) = primitive(_.ownUpdatesAreVisible(a))
-    override def storesLowerCaseIdentifiers: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.storesLowerCaseIdentifiers)
-    override def storesLowerCaseQuotedIdentifiers: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.storesLowerCaseQuotedIdentifiers)
-    override def storesMixedCaseIdentifiers: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.storesMixedCaseIdentifiers)
-    override def storesMixedCaseQuotedIdentifiers: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.storesMixedCaseQuotedIdentifiers)
-    override def storesUpperCaseIdentifiers: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.storesUpperCaseIdentifiers)
-    override def storesUpperCaseQuotedIdentifiers: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.storesUpperCaseQuotedIdentifiers)
-    override def supportsANSI92EntryLevelSQL: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsANSI92EntryLevelSQL)
+    override def storesLowerCaseIdentifiers: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.storesLowerCaseIdentifiers)
+    override def storesLowerCaseQuotedIdentifiers: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.storesLowerCaseQuotedIdentifiers)
+    override def storesMixedCaseIdentifiers: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.storesMixedCaseIdentifiers)
+    override def storesMixedCaseQuotedIdentifiers: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.storesMixedCaseQuotedIdentifiers)
+    override def storesUpperCaseIdentifiers: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.storesUpperCaseIdentifiers)
+    override def storesUpperCaseQuotedIdentifiers: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.storesUpperCaseQuotedIdentifiers)
+    override def supportsANSI92EntryLevelSQL: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsANSI92EntryLevelSQL)
     override def supportsANSI92FullSQL: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsANSI92FullSQL)
-    override def supportsANSI92IntermediateSQL: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsANSI92IntermediateSQL)
-    override def supportsAlterTableWithAddColumn: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsAlterTableWithAddColumn)
-    override def supportsAlterTableWithDropColumn: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsAlterTableWithDropColumn)
+    override def supportsANSI92IntermediateSQL: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsANSI92IntermediateSQL)
+    override def supportsAlterTableWithAddColumn: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsAlterTableWithAddColumn)
+    override def supportsAlterTableWithDropColumn: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsAlterTableWithDropColumn)
     override def supportsBatchUpdates: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsBatchUpdates)
-    override def supportsCatalogsInDataManipulation: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsCatalogsInDataManipulation)
-    override def supportsCatalogsInIndexDefinitions: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsCatalogsInIndexDefinitions)
-    override def supportsCatalogsInPrivilegeDefinitions: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsCatalogsInPrivilegeDefinitions)
-    override def supportsCatalogsInProcedureCalls: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsCatalogsInProcedureCalls)
-    override def supportsCatalogsInTableDefinitions: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsCatalogsInTableDefinitions)
+    override def supportsCatalogsInDataManipulation: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsCatalogsInDataManipulation)
+    override def supportsCatalogsInIndexDefinitions: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsCatalogsInIndexDefinitions)
+    override def supportsCatalogsInPrivilegeDefinitions: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsCatalogsInPrivilegeDefinitions)
+    override def supportsCatalogsInProcedureCalls: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsCatalogsInProcedureCalls)
+    override def supportsCatalogsInTableDefinitions: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsCatalogsInTableDefinitions)
     override def supportsColumnAliasing: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsColumnAliasing)
     override def supportsConvert: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsConvert)
     override def supportsConvert(a: Int, b: Int) = primitive(_.supportsConvert(a, b))
     override def supportsCoreSQLGrammar: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsCoreSQLGrammar)
-    override def supportsCorrelatedSubqueries: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsCorrelatedSubqueries)
+    override def supportsCorrelatedSubqueries: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsCorrelatedSubqueries)
     override def supportsDataDefinitionAndDataManipulationTransactions: Kleisli[M, DatabaseMetaData, Boolean] =
       primitive(_.supportsDataDefinitionAndDataManipulationTransactions)
-    override def supportsDataManipulationTransactionsOnly: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsDataManipulationTransactionsOnly)
-    override def supportsDifferentTableCorrelationNames: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsDifferentTableCorrelationNames)
-    override def supportsExpressionsInOrderBy: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsExpressionsInOrderBy)
-    override def supportsExtendedSQLGrammar: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsExtendedSQLGrammar)
+    override def supportsDataManipulationTransactionsOnly: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsDataManipulationTransactionsOnly)
+    override def supportsDifferentTableCorrelationNames: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsDifferentTableCorrelationNames)
+    override def supportsExpressionsInOrderBy: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsExpressionsInOrderBy)
+    override def supportsExtendedSQLGrammar: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsExtendedSQLGrammar)
     override def supportsFullOuterJoins: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsFullOuterJoins)
     override def supportsGetGeneratedKeys: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsGetGeneratedKeys)
     override def supportsGroupBy: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsGroupBy)
-    override def supportsGroupByBeyondSelect: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsGroupByBeyondSelect)
+    override def supportsGroupByBeyondSelect: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsGroupByBeyondSelect)
     override def supportsGroupByUnrelated: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsGroupByUnrelated)
-    override def supportsIntegrityEnhancementFacility: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsIntegrityEnhancementFacility)
+    override def supportsIntegrityEnhancementFacility: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsIntegrityEnhancementFacility)
     override def supportsLikeEscapeClause: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsLikeEscapeClause)
-    override def supportsLimitedOuterJoins: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsLimitedOuterJoins)
-    override def supportsMinimumSQLGrammar: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsMinimumSQLGrammar)
-    override def supportsMixedCaseIdentifiers: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsMixedCaseIdentifiers)
-    override def supportsMixedCaseQuotedIdentifiers: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsMixedCaseQuotedIdentifiers)
-    override def supportsMultipleOpenResults: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsMultipleOpenResults)
-    override def supportsMultipleResultSets: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsMultipleResultSets)
-    override def supportsMultipleTransactions: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsMultipleTransactions)
+    override def supportsLimitedOuterJoins: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsLimitedOuterJoins)
+    override def supportsMinimumSQLGrammar: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsMinimumSQLGrammar)
+    override def supportsMixedCaseIdentifiers: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsMixedCaseIdentifiers)
+    override def supportsMixedCaseQuotedIdentifiers: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsMixedCaseQuotedIdentifiers)
+    override def supportsMultipleOpenResults: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsMultipleOpenResults)
+    override def supportsMultipleResultSets: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsMultipleResultSets)
+    override def supportsMultipleTransactions: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsMultipleTransactions)
     override def supportsNamedParameters: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsNamedParameters)
-    override def supportsNonNullableColumns: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsNonNullableColumns)
-    override def supportsOpenCursorsAcrossCommit: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsOpenCursorsAcrossCommit)
-    override def supportsOpenCursorsAcrossRollback: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsOpenCursorsAcrossRollback)
-    override def supportsOpenStatementsAcrossCommit: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsOpenStatementsAcrossCommit)
-    override def supportsOpenStatementsAcrossRollback: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsOpenStatementsAcrossRollback)
+    override def supportsNonNullableColumns: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsNonNullableColumns)
+    override def supportsOpenCursorsAcrossCommit: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsOpenCursorsAcrossCommit)
+    override def supportsOpenCursorsAcrossRollback: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsOpenCursorsAcrossRollback)
+    override def supportsOpenStatementsAcrossCommit: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsOpenStatementsAcrossCommit)
+    override def supportsOpenStatementsAcrossRollback: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsOpenStatementsAcrossRollback)
     override def supportsOrderByUnrelated: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsOrderByUnrelated)
     override def supportsOuterJoins: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsOuterJoins)
     override def supportsPositionedDelete: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsPositionedDelete)
@@ -508,31 +428,21 @@ class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
     override def supportsResultSetHoldability(a: Int) = primitive(_.supportsResultSetHoldability(a))
     override def supportsResultSetType(a: Int) = primitive(_.supportsResultSetType(a))
     override def supportsSavepoints: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsSavepoints)
-    override def supportsSchemasInDataManipulation: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsSchemasInDataManipulation)
-    override def supportsSchemasInIndexDefinitions: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsSchemasInIndexDefinitions)
-    override def supportsSchemasInPrivilegeDefinitions: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsSchemasInPrivilegeDefinitions)
-    override def supportsSchemasInProcedureCalls: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsSchemasInProcedureCalls)
-    override def supportsSchemasInTableDefinitions: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsSchemasInTableDefinitions)
+    override def supportsSchemasInDataManipulation: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsSchemasInDataManipulation)
+    override def supportsSchemasInIndexDefinitions: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsSchemasInIndexDefinitions)
+    override def supportsSchemasInPrivilegeDefinitions: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsSchemasInPrivilegeDefinitions)
+    override def supportsSchemasInProcedureCalls: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsSchemasInProcedureCalls)
+    override def supportsSchemasInTableDefinitions: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsSchemasInTableDefinitions)
     override def supportsSelectForUpdate: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsSelectForUpdate)
     override def supportsSharding: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsSharding)
     override def supportsStatementPooling: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsStatementPooling)
-    override def supportsStoredFunctionsUsingCallSyntax: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsStoredFunctionsUsingCallSyntax)
+    override def supportsStoredFunctionsUsingCallSyntax: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsStoredFunctionsUsingCallSyntax)
     override def supportsStoredProcedures: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsStoredProcedures)
-    override def supportsSubqueriesInComparisons: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsSubqueriesInComparisons)
-    override def supportsSubqueriesInExists: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsSubqueriesInExists)
+    override def supportsSubqueriesInComparisons: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsSubqueriesInComparisons)
+    override def supportsSubqueriesInExists: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsSubqueriesInExists)
     override def supportsSubqueriesInIns: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsSubqueriesInIns)
-    override def supportsSubqueriesInQuantifieds: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsSubqueriesInQuantifieds)
-    override def supportsTableCorrelationNames: Kleisli[M, DatabaseMetaData, Boolean] =
-      primitive(_.supportsTableCorrelationNames)
+    override def supportsSubqueriesInQuantifieds: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsSubqueriesInQuantifieds)
+    override def supportsTableCorrelationNames: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsTableCorrelationNames)
     override def supportsTransactionIsolationLevel(a: Int) = primitive(_.supportsTransactionIsolationLevel(a))
     override def supportsTransactions: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsTransactions)
     override def supportsUnion: Kleisli[M, DatabaseMetaData, Boolean] = primitive(_.supportsUnion)
@@ -552,16 +462,13 @@ class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
     override def raiseError[A](e: Throwable): Kleisli[M, Driver, A] = outer.raiseError(e)
     override def monotonic: Kleisli[M, Driver, FiniteDuration] = outer.monotonic[Driver]
     override def realTime: Kleisli[M, Driver, FiniteDuration] = outer.realTime[Driver]
-    override def delay[A](thunk: => A): Kleisli[M, Driver, A] = outer.delay(thunk)
     override def suspend[A](hint: Sync.Type)(thunk: => A): Kleisli[M, Driver, A] = outer.suspend(hint)(thunk)
     override def canceled: Kleisli[M, Driver, Unit] = outer.canceled[Driver]
 
     // for operations using DriverIO we must call ourself recursively
-    override def handleErrorWith[A](fa: DriverIO[A])(f: Throwable => DriverIO[A]): Kleisli[M, Driver, A] =
-      outer.handleErrorWith(this)(fa)(f)
+    override def handleErrorWith[A](fa: DriverIO[A])(f: Throwable => DriverIO[A]): Kleisli[M, Driver, A] = outer.handleErrorWith(this)(fa)(f)
     override def forceR[A, B](fa: DriverIO[A])(fb: DriverIO[B]): Kleisli[M, Driver, B] = outer.forceR(this)(fa)(fb)
-    override def uncancelable[A](body: Poll[DriverIO] => DriverIO[A]): Kleisli[M, Driver, A] =
-      outer.uncancelable(this, doobie.free.driver.capturePoll)(body)
+    override def uncancelable[A](body: Poll[DriverIO] => DriverIO[A]): Kleisli[M, Driver, A] = outer.uncancelable(this, doobie.free.driver.capturePoll)(body)
     override def poll[A](poll: Any, fa: DriverIO[A]): Kleisli[M, Driver, A] = outer.poll(this)(poll, fa)
     override def onCancel[A](fa: DriverIO[A], fin: DriverIO[Unit]): Kleisli[M, Driver, A] = outer.onCancel(this)(fa, fin)
 
@@ -584,16 +491,13 @@ class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
     override def raiseError[A](e: Throwable): Kleisli[M, Ref, A] = outer.raiseError(e)
     override def monotonic: Kleisli[M, Ref, FiniteDuration] = outer.monotonic[Ref]
     override def realTime: Kleisli[M, Ref, FiniteDuration] = outer.realTime[Ref]
-    override def delay[A](thunk: => A): Kleisli[M, Ref, A] = outer.delay(thunk)
     override def suspend[A](hint: Sync.Type)(thunk: => A): Kleisli[M, Ref, A] = outer.suspend(hint)(thunk)
     override def canceled: Kleisli[M, Ref, Unit] = outer.canceled[Ref]
 
     // for operations using RefIO we must call ourself recursively
-    override def handleErrorWith[A](fa: RefIO[A])(f: Throwable => RefIO[A]): Kleisli[M, Ref, A] =
-      outer.handleErrorWith(this)(fa)(f)
+    override def handleErrorWith[A](fa: RefIO[A])(f: Throwable => RefIO[A]): Kleisli[M, Ref, A] = outer.handleErrorWith(this)(fa)(f)
     override def forceR[A, B](fa: RefIO[A])(fb: RefIO[B]): Kleisli[M, Ref, B] = outer.forceR(this)(fa)(fb)
-    override def uncancelable[A](body: Poll[RefIO] => RefIO[A]): Kleisli[M, Ref, A] =
-      outer.uncancelable(this, doobie.free.ref.capturePoll)(body)
+    override def uncancelable[A](body: Poll[RefIO] => RefIO[A]): Kleisli[M, Ref, A] = outer.uncancelable(this, doobie.free.ref.capturePoll)(body)
     override def poll[A](poll: Any, fa: RefIO[A]): Kleisli[M, Ref, A] = outer.poll(this)(poll, fa)
     override def onCancel[A](fa: RefIO[A], fin: RefIO[Unit]): Kleisli[M, Ref, A] = outer.onCancel(this)(fa, fin)
 
@@ -613,19 +517,15 @@ class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
     override def raiseError[A](e: Throwable): Kleisli[M, SQLData, A] = outer.raiseError(e)
     override def monotonic: Kleisli[M, SQLData, FiniteDuration] = outer.monotonic[SQLData]
     override def realTime: Kleisli[M, SQLData, FiniteDuration] = outer.realTime[SQLData]
-    override def delay[A](thunk: => A): Kleisli[M, SQLData, A] = outer.delay(thunk)
     override def suspend[A](hint: Sync.Type)(thunk: => A): Kleisli[M, SQLData, A] = outer.suspend(hint)(thunk)
     override def canceled: Kleisli[M, SQLData, Unit] = outer.canceled[SQLData]
 
     // for operations using SQLDataIO we must call ourself recursively
-    override def handleErrorWith[A](fa: SQLDataIO[A])(f: Throwable => SQLDataIO[A]): Kleisli[M, SQLData, A] =
-      outer.handleErrorWith(this)(fa)(f)
+    override def handleErrorWith[A](fa: SQLDataIO[A])(f: Throwable => SQLDataIO[A]): Kleisli[M, SQLData, A] = outer.handleErrorWith(this)(fa)(f)
     override def forceR[A, B](fa: SQLDataIO[A])(fb: SQLDataIO[B]): Kleisli[M, SQLData, B] = outer.forceR(this)(fa)(fb)
-    override def uncancelable[A](body: Poll[SQLDataIO] => SQLDataIO[A]): Kleisli[M, SQLData, A] =
-      outer.uncancelable(this, doobie.free.sqldata.capturePoll)(body)
+    override def uncancelable[A](body: Poll[SQLDataIO] => SQLDataIO[A]): Kleisli[M, SQLData, A] = outer.uncancelable(this, doobie.free.sqldata.capturePoll)(body)
     override def poll[A](poll: Any, fa: SQLDataIO[A]): Kleisli[M, SQLData, A] = outer.poll(this)(poll, fa)
-    override def onCancel[A](fa: SQLDataIO[A], fin: SQLDataIO[Unit]): Kleisli[M, SQLData, A] =
-      outer.onCancel(this)(fa, fin)
+    override def onCancel[A](fa: SQLDataIO[A], fin: SQLDataIO[Unit]): Kleisli[M, SQLData, A] = outer.onCancel(this)(fa, fin)
 
     // domain-specific operations are implemented in terms of `primitive`
     override def getSQLTypeName: Kleisli[M, SQLData, String] = primitive(_.getSQLTypeName)
@@ -642,19 +542,16 @@ class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
     override def raiseError[A](e: Throwable): Kleisli[M, SQLInput, A] = outer.raiseError(e)
     override def monotonic: Kleisli[M, SQLInput, FiniteDuration] = outer.monotonic[SQLInput]
     override def realTime: Kleisli[M, SQLInput, FiniteDuration] = outer.realTime[SQLInput]
-    override def delay[A](thunk: => A): Kleisli[M, SQLInput, A] = outer.delay(thunk)
     override def suspend[A](hint: Sync.Type)(thunk: => A): Kleisli[M, SQLInput, A] = outer.suspend(hint)(thunk)
     override def canceled: Kleisli[M, SQLInput, Unit] = outer.canceled[SQLInput]
 
     // for operations using SQLInputIO we must call ourself recursively
-    override def handleErrorWith[A](fa: SQLInputIO[A])(f: Throwable => SQLInputIO[A]): Kleisli[M, SQLInput, A] =
-      outer.handleErrorWith(this)(fa)(f)
+    override def handleErrorWith[A](fa: SQLInputIO[A])(f: Throwable => SQLInputIO[A]): Kleisli[M, SQLInput, A] = outer.handleErrorWith(this)(fa)(f)
     override def forceR[A, B](fa: SQLInputIO[A])(fb: SQLInputIO[B]): Kleisli[M, SQLInput, B] = outer.forceR(this)(fa)(fb)
     override def uncancelable[A](body: Poll[SQLInputIO] => SQLInputIO[A]): Kleisli[M, SQLInput, A] =
       outer.uncancelable(this, doobie.free.sqlinput.capturePoll)(body)
     override def poll[A](poll: Any, fa: SQLInputIO[A]): Kleisli[M, SQLInput, A] = outer.poll(this)(poll, fa)
-    override def onCancel[A](fa: SQLInputIO[A], fin: SQLInputIO[Unit]): Kleisli[M, SQLInput, A] =
-      outer.onCancel(this)(fa, fin)
+    override def onCancel[A](fa: SQLInputIO[A], fin: SQLInputIO[Unit]): Kleisli[M, SQLInput, A] = outer.onCancel(this)(fa, fin)
 
     // domain-specific operations are implemented in terms of `primitive`
     override def readArray: Kleisli[M, SQLInput, SqlArray] = primitive(_.readArray)
@@ -696,20 +593,16 @@ class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
     override def raiseError[A](e: Throwable): Kleisli[M, SQLOutput, A] = outer.raiseError(e)
     override def monotonic: Kleisli[M, SQLOutput, FiniteDuration] = outer.monotonic[SQLOutput]
     override def realTime: Kleisli[M, SQLOutput, FiniteDuration] = outer.realTime[SQLOutput]
-    override def delay[A](thunk: => A): Kleisli[M, SQLOutput, A] = outer.delay(thunk)
     override def suspend[A](hint: Sync.Type)(thunk: => A): Kleisli[M, SQLOutput, A] = outer.suspend(hint)(thunk)
     override def canceled: Kleisli[M, SQLOutput, Unit] = outer.canceled[SQLOutput]
 
     // for operations using SQLOutputIO we must call ourself recursively
-    override def handleErrorWith[A](fa: SQLOutputIO[A])(f: Throwable => SQLOutputIO[A]): Kleisli[M, SQLOutput, A] =
-      outer.handleErrorWith(this)(fa)(f)
-    override def forceR[A, B](fa: SQLOutputIO[A])(fb: SQLOutputIO[B]): Kleisli[M, SQLOutput, B] =
-      outer.forceR(this)(fa)(fb)
+    override def handleErrorWith[A](fa: SQLOutputIO[A])(f: Throwable => SQLOutputIO[A]): Kleisli[M, SQLOutput, A] = outer.handleErrorWith(this)(fa)(f)
+    override def forceR[A, B](fa: SQLOutputIO[A])(fb: SQLOutputIO[B]): Kleisli[M, SQLOutput, B] = outer.forceR(this)(fa)(fb)
     override def uncancelable[A](body: Poll[SQLOutputIO] => SQLOutputIO[A]): Kleisli[M, SQLOutput, A] =
       outer.uncancelable(this, doobie.free.sqloutput.capturePoll)(body)
     override def poll[A](poll: Any, fa: SQLOutputIO[A]): Kleisli[M, SQLOutput, A] = outer.poll(this)(poll, fa)
-    override def onCancel[A](fa: SQLOutputIO[A], fin: SQLOutputIO[Unit]): Kleisli[M, SQLOutput, A] =
-      outer.onCancel(this)(fa, fin)
+    override def onCancel[A](fa: SQLOutputIO[A], fin: SQLOutputIO[Unit]): Kleisli[M, SQLOutput, A] = outer.onCancel(this)(fa, fin)
 
     // domain-specific operations are implemented in terms of `primitive`
     override def writeArray(a: SqlArray) = primitive(_.writeArray(a))
@@ -751,20 +644,16 @@ class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
     override def raiseError[A](e: Throwable): Kleisli[M, Connection, A] = outer.raiseError(e)
     override def monotonic: Kleisli[M, Connection, FiniteDuration] = outer.monotonic[Connection]
     override def realTime: Kleisli[M, Connection, FiniteDuration] = outer.realTime[Connection]
-    override def delay[A](thunk: => A): Kleisli[M, Connection, A] = outer.delay(thunk)
     override def suspend[A](hint: Sync.Type)(thunk: => A): Kleisli[M, Connection, A] = outer.suspend(hint)(thunk)
     override def canceled: Kleisli[M, Connection, Unit] = outer.canceled[Connection]
 
     // for operations using ConnectionIO we must call ourself recursively
-    override def handleErrorWith[A](fa: ConnectionIO[A])(f: Throwable => ConnectionIO[A]): Kleisli[M, Connection, A] =
-      outer.handleErrorWith(this)(fa)(f)
-    override def forceR[A, B](fa: ConnectionIO[A])(fb: ConnectionIO[B]): Kleisli[M, Connection, B] =
-      outer.forceR(this)(fa)(fb)
+    override def handleErrorWith[A](fa: ConnectionIO[A])(f: Throwable => ConnectionIO[A]): Kleisli[M, Connection, A] = outer.handleErrorWith(this)(fa)(f)
+    override def forceR[A, B](fa: ConnectionIO[A])(fb: ConnectionIO[B]): Kleisli[M, Connection, B] = outer.forceR(this)(fa)(fb)
     override def uncancelable[A](body: Poll[ConnectionIO] => ConnectionIO[A]): Kleisli[M, Connection, A] =
       outer.uncancelable(this, doobie.free.connection.capturePoll)(body)
     override def poll[A](poll: Any, fa: ConnectionIO[A]): Kleisli[M, Connection, A] = outer.poll(this)(poll, fa)
-    override def onCancel[A](fa: ConnectionIO[A], fin: ConnectionIO[Unit]): Kleisli[M, Connection, A] =
-      outer.onCancel(this)(fa, fin)
+    override def onCancel[A](fa: ConnectionIO[A], fin: ConnectionIO[Unit]): Kleisli[M, Connection, A] = outer.onCancel(this)(fa, fin)
 
     // domain-specific operations are implemented in terms of `primitive`
     override def abort(a: Executor) = primitive(_.abort(a))
@@ -823,8 +712,7 @@ class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
     override def setShardingKey(a: ShardingKey) = primitive(_.setShardingKey(a))
     override def setShardingKey(a: ShardingKey, b: ShardingKey) = primitive(_.setShardingKey(a, b))
     override def setShardingKeyIfValid(a: ShardingKey, b: Int) = primitive(_.setShardingKeyIfValid(a, b))
-    override def setShardingKeyIfValid(a: ShardingKey, b: ShardingKey, c: Int) =
-      primitive(_.setShardingKeyIfValid(a, b, c))
+    override def setShardingKeyIfValid(a: ShardingKey, b: ShardingKey, c: Int) = primitive(_.setShardingKeyIfValid(a, b, c))
     override def setTransactionIsolation(a: Int) = primitive(_.setTransactionIsolation(a))
     override def setTypeMap(a: java.util.Map[String, Class[?]]) = primitive(_.setTypeMap(a))
     override def unwrap[T](a: Class[T]) = primitive(_.unwrap(a))
@@ -839,20 +727,16 @@ class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
     override def raiseError[A](e: Throwable): Kleisli[M, Statement, A] = outer.raiseError(e)
     override def monotonic: Kleisli[M, Statement, FiniteDuration] = outer.monotonic[Statement]
     override def realTime: Kleisli[M, Statement, FiniteDuration] = outer.realTime[Statement]
-    override def delay[A](thunk: => A): Kleisli[M, Statement, A] = outer.delay(thunk)
     override def suspend[A](hint: Sync.Type)(thunk: => A): Kleisli[M, Statement, A] = outer.suspend(hint)(thunk)
     override def canceled: Kleisli[M, Statement, Unit] = outer.canceled[Statement]
 
     // for operations using StatementIO we must call ourself recursively
-    override def handleErrorWith[A](fa: StatementIO[A])(f: Throwable => StatementIO[A]): Kleisli[M, Statement, A] =
-      outer.handleErrorWith(this)(fa)(f)
-    override def forceR[A, B](fa: StatementIO[A])(fb: StatementIO[B]): Kleisli[M, Statement, B] =
-      outer.forceR(this)(fa)(fb)
+    override def handleErrorWith[A](fa: StatementIO[A])(f: Throwable => StatementIO[A]): Kleisli[M, Statement, A] = outer.handleErrorWith(this)(fa)(f)
+    override def forceR[A, B](fa: StatementIO[A])(fb: StatementIO[B]): Kleisli[M, Statement, B] = outer.forceR(this)(fa)(fb)
     override def uncancelable[A](body: Poll[StatementIO] => StatementIO[A]): Kleisli[M, Statement, A] =
       outer.uncancelable(this, doobie.free.statement.capturePoll)(body)
     override def poll[A](poll: Any, fa: StatementIO[A]): Kleisli[M, Statement, A] = outer.poll(this)(poll, fa)
-    override def onCancel[A](fa: StatementIO[A], fin: StatementIO[Unit]): Kleisli[M, Statement, A] =
-      outer.onCancel(this)(fa, fin)
+    override def onCancel[A](fa: StatementIO[A], fin: StatementIO[Unit]): Kleisli[M, Statement, A] = outer.onCancel(this)(fa, fin)
 
     // domain-specific operations are implemented in terms of `primitive`
     override def addBatch(a: String) = primitive(_.addBatch(a))
@@ -922,26 +806,17 @@ class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
     override def raiseError[A](e: Throwable): Kleisli[M, PreparedStatement, A] = outer.raiseError(e)
     override def monotonic: Kleisli[M, PreparedStatement, FiniteDuration] = outer.monotonic[PreparedStatement]
     override def realTime: Kleisli[M, PreparedStatement, FiniteDuration] = outer.realTime[PreparedStatement]
-    override def delay[A](thunk: => A): Kleisli[M, PreparedStatement, A] = outer.delay(thunk)
     override def suspend[A](hint: Sync.Type)(thunk: => A): Kleisli[M, PreparedStatement, A] = outer.suspend(hint)(thunk)
     override def canceled: Kleisli[M, PreparedStatement, Unit] = outer.canceled[PreparedStatement]
 
     // for operations using PreparedStatementIO we must call ourself recursively
-    override def handleErrorWith[A](fa: PreparedStatementIO[A])(
-      f: Throwable => PreparedStatementIO[A],
-    ): Kleisli[M, PreparedStatement, A] = outer.handleErrorWith(this)(fa)(f)
-    override def forceR[A, B](fa: PreparedStatementIO[A])(
-      fb: PreparedStatementIO[B],
-    ): Kleisli[M, PreparedStatement, B] = outer.forceR(this)(fa)(fb)
-    override def uncancelable[A](
-      body: Poll[PreparedStatementIO] => PreparedStatementIO[A],
-    ): Kleisli[M, PreparedStatement, A] = outer.uncancelable(this, doobie.free.preparedstatement.capturePoll)(body)
-    override def poll[A](poll: Any, fa: PreparedStatementIO[A]): Kleisli[M, PreparedStatement, A] =
-      outer.poll(this)(poll, fa)
-    override def onCancel[A](
-      fa: PreparedStatementIO[A],
-      fin: PreparedStatementIO[Unit],
-    ): Kleisli[M, PreparedStatement, A] = outer.onCancel(this)(fa, fin)
+    override def handleErrorWith[A](fa: PreparedStatementIO[A])(f: Throwable => PreparedStatementIO[A]): Kleisli[M, PreparedStatement, A] =
+      outer.handleErrorWith(this)(fa)(f)
+    override def forceR[A, B](fa: PreparedStatementIO[A])(fb: PreparedStatementIO[B]): Kleisli[M, PreparedStatement, B] = outer.forceR(this)(fa)(fb)
+    override def uncancelable[A](body: Poll[PreparedStatementIO] => PreparedStatementIO[A]): Kleisli[M, PreparedStatement, A] =
+      outer.uncancelable(this, doobie.free.preparedstatement.capturePoll)(body)
+    override def poll[A](poll: Any, fa: PreparedStatementIO[A]): Kleisli[M, PreparedStatement, A] = outer.poll(this)(poll, fa)
+    override def onCancel[A](fa: PreparedStatementIO[A], fin: PreparedStatementIO[Unit]): Kleisli[M, PreparedStatement, A] = outer.onCancel(this)(fa, fin)
 
     // domain-specific operations are implemented in terms of `primitive`
     override def addBatch: Kleisli[M, PreparedStatement, Unit] = primitive(_.addBatch)
@@ -985,8 +860,7 @@ class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
     override def getMetaData: Kleisli[M, PreparedStatement, ResultSetMetaData] = primitive(_.getMetaData)
     override def getMoreResults: Kleisli[M, PreparedStatement, Boolean] = primitive(_.getMoreResults)
     override def getMoreResults(a: Int) = primitive(_.getMoreResults(a))
-    override def getParameterMetaData: Kleisli[M, PreparedStatement, ParameterMetaData] =
-      primitive(_.getParameterMetaData)
+    override def getParameterMetaData: Kleisli[M, PreparedStatement, ParameterMetaData] = primitive(_.getParameterMetaData)
     override def getQueryTimeout: Kleisli[M, PreparedStatement, Int] = primitive(_.getQueryTimeout)
     override def getResultSet: Kleisli[M, PreparedStatement, ResultSet] = primitive(_.getResultSet)
     override def getResultSetConcurrency: Kleisli[M, PreparedStatement, Int] = primitive(_.getResultSetConcurrency)
@@ -1069,26 +943,17 @@ class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
     override def raiseError[A](e: Throwable): Kleisli[M, CallableStatement, A] = outer.raiseError(e)
     override def monotonic: Kleisli[M, CallableStatement, FiniteDuration] = outer.monotonic[CallableStatement]
     override def realTime: Kleisli[M, CallableStatement, FiniteDuration] = outer.realTime[CallableStatement]
-    override def delay[A](thunk: => A): Kleisli[M, CallableStatement, A] = outer.delay(thunk)
     override def suspend[A](hint: Sync.Type)(thunk: => A): Kleisli[M, CallableStatement, A] = outer.suspend(hint)(thunk)
     override def canceled: Kleisli[M, CallableStatement, Unit] = outer.canceled[CallableStatement]
 
     // for operations using CallableStatementIO we must call ourself recursively
-    override def handleErrorWith[A](fa: CallableStatementIO[A])(
-      f: Throwable => CallableStatementIO[A],
-    ): Kleisli[M, CallableStatement, A] = outer.handleErrorWith(this)(fa)(f)
-    override def forceR[A, B](fa: CallableStatementIO[A])(
-      fb: CallableStatementIO[B],
-    ): Kleisli[M, CallableStatement, B] = outer.forceR(this)(fa)(fb)
-    override def uncancelable[A](
-      body: Poll[CallableStatementIO] => CallableStatementIO[A],
-    ): Kleisli[M, CallableStatement, A] = outer.uncancelable(this, doobie.free.callablestatement.capturePoll)(body)
-    override def poll[A](poll: Any, fa: CallableStatementIO[A]): Kleisli[M, CallableStatement, A] =
-      outer.poll(this)(poll, fa)
-    override def onCancel[A](
-      fa: CallableStatementIO[A],
-      fin: CallableStatementIO[Unit],
-    ): Kleisli[M, CallableStatement, A] = outer.onCancel(this)(fa, fin)
+    override def handleErrorWith[A](fa: CallableStatementIO[A])(f: Throwable => CallableStatementIO[A]): Kleisli[M, CallableStatement, A] =
+      outer.handleErrorWith(this)(fa)(f)
+    override def forceR[A, B](fa: CallableStatementIO[A])(fb: CallableStatementIO[B]): Kleisli[M, CallableStatement, B] = outer.forceR(this)(fa)(fb)
+    override def uncancelable[A](body: Poll[CallableStatementIO] => CallableStatementIO[A]): Kleisli[M, CallableStatement, A] =
+      outer.uncancelable(this, doobie.free.callablestatement.capturePoll)(body)
+    override def poll[A](poll: Any, fa: CallableStatementIO[A]): Kleisli[M, CallableStatement, A] = outer.poll(this)(poll, fa)
+    override def onCancel[A](fa: CallableStatementIO[A], fin: CallableStatementIO[Unit]): Kleisli[M, CallableStatement, A] = outer.onCancel(this)(fa, fin)
 
     // domain-specific operations are implemented in terms of `primitive`
     override def addBatch: Kleisli[M, CallableStatement, Unit] = primitive(_.addBatch)
@@ -1172,8 +1037,7 @@ class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
     override def getObject(a: String) = primitive(_.getObject(a))
     override def getObject[T](a: String, b: Class[T]) = primitive(_.getObject(a, b))
     override def getObject(a: String, b: java.util.Map[String, Class[?]]) = primitive(_.getObject(a, b))
-    override def getParameterMetaData: Kleisli[M, CallableStatement, ParameterMetaData] =
-      primitive(_.getParameterMetaData)
+    override def getParameterMetaData: Kleisli[M, CallableStatement, ParameterMetaData] = primitive(_.getParameterMetaData)
     override def getQueryTimeout: Kleisli[M, CallableStatement, Int] = primitive(_.getQueryTimeout)
     override def getRef(a: Int) = primitive(_.getRef(a))
     override def getRef(a: String) = primitive(_.getRef(a))
@@ -1336,20 +1200,16 @@ class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
     override def raiseError[A](e: Throwable): Kleisli[M, ResultSet, A] = outer.raiseError(e)
     override def monotonic: Kleisli[M, ResultSet, FiniteDuration] = outer.monotonic[ResultSet]
     override def realTime: Kleisli[M, ResultSet, FiniteDuration] = outer.realTime[ResultSet]
-    override def delay[A](thunk: => A): Kleisli[M, ResultSet, A] = outer.delay(thunk)
     override def suspend[A](hint: Sync.Type)(thunk: => A): Kleisli[M, ResultSet, A] = outer.suspend(hint)(thunk)
     override def canceled: Kleisli[M, ResultSet, Unit] = outer.canceled[ResultSet]
 
     // for operations using ResultSetIO we must call ourself recursively
-    override def handleErrorWith[A](fa: ResultSetIO[A])(f: Throwable => ResultSetIO[A]): Kleisli[M, ResultSet, A] =
-      outer.handleErrorWith(this)(fa)(f)
-    override def forceR[A, B](fa: ResultSetIO[A])(fb: ResultSetIO[B]): Kleisli[M, ResultSet, B] =
-      outer.forceR(this)(fa)(fb)
+    override def handleErrorWith[A](fa: ResultSetIO[A])(f: Throwable => ResultSetIO[A]): Kleisli[M, ResultSet, A] = outer.handleErrorWith(this)(fa)(f)
+    override def forceR[A, B](fa: ResultSetIO[A])(fb: ResultSetIO[B]): Kleisli[M, ResultSet, B] = outer.forceR(this)(fa)(fb)
     override def uncancelable[A](body: Poll[ResultSetIO] => ResultSetIO[A]): Kleisli[M, ResultSet, A] =
       outer.uncancelable(this, doobie.free.resultset.capturePoll)(body)
     override def poll[A](poll: Any, fa: ResultSetIO[A]): Kleisli[M, ResultSet, A] = outer.poll(this)(poll, fa)
-    override def onCancel[A](fa: ResultSetIO[A], fin: ResultSetIO[Unit]): Kleisli[M, ResultSet, A] =
-      outer.onCancel(this)(fa, fin)
+    override def onCancel[A](fa: ResultSetIO[A], fin: ResultSetIO[Unit]): Kleisli[M, ResultSet, A] = outer.onCancel(this)(fa, fin)
 
     // domain-specific operations are implemented in terms of `primitive`
     override def absolute(a: Int) = primitive(_.absolute(a))

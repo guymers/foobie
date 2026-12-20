@@ -40,14 +40,22 @@ object FreeUsage extends IOApp.Simple {
   def examples: ConnectionIO[String] =
     for {
       _ <- FC.delay(println("Loading database..."))
-      _ <- loadDatabase(new File("example/world.sql"))
+      _ <- createSampleData
       s <- speakerQuery("English", 10)
       _ <- s.traverse(a => FC.delay(println(a)))
     } yield "Ok"
 
+  def createSampleData: ConnectionIO[Unit] =
+    FC.prepareStatement(
+      "CREATE TABLE COUNTRYLANGUAGE (COUNTRYCODE VARCHAR(3), LANGUAGE VARCHAR(30), PERCENTAGE DOUBLE)",
+    ).bracket(FC.embed(_, FPS.execute.void))(FC.embed(_, FPS.close)) *>
+      FC.prepareStatement(
+        "INSERT INTO COUNTRYLANGUAGE VALUES ('USA', 'English', 86.2), ('GBR', 'English', 97.3)",
+      ).bracket(FC.embed(_, FPS.execute.void))(FC.embed(_, FPS.close))
+
   def loadDatabase(f: File): ConnectionIO[Boolean] =
     FC.prepareStatement("RUNSCRIPT FROM ? CHARSET 'UTF-8'").bracket { ps =>
-      FC.embed(ps, FPS.setString(1, f.getName) *> FPS.execute)
+      FC.embed(ps, FPS.setString(1, f.getPath) *> FPS.execute)
     }(FC.embed(_, FPS.close))
 
   def speakerQuery(s: String, p: Double): ConnectionIO[List[CountryCode]] =

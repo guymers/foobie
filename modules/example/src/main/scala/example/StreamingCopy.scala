@@ -6,11 +6,10 @@ package example
 
 import cats.data.*
 import cats.effect.*
-import cats.syntax.applicativeError.*
 import cats.syntax.apply.*
 import cats.syntax.functor.*
 import cats.syntax.show.*
-import doobie.FC
+import cats.~>
 import doobie.HC
 import doobie.free.connection.ConnectionIO
 import doobie.syntax.connectionio.*
@@ -21,7 +20,6 @@ import doobie.util.transactor.Transactor
 import fs2.Stream
 
 import java.sql.Connection
-import scala.util.control.NonFatal
 
 /**
  * Example of resource-safe transactional database-to-database copy with fs2. If
@@ -62,9 +60,12 @@ object StreamingCopy extends IOApp.Simple {
     MonadCancelThrow[F],
   ): Stream[F, C] = {
 
-    // Interpret a ConnectionIO into a Kleisli arrow for F via the sink interpreter.
-    def interpS[T](f: ConnectionIO[T]): Connection => F[T] =
-      f.foldMap(sinkXA.interpret).run
+    // Interpret a ConnectionIO into F for a given sink Connection.
+    def interpS(c: Connection): ConnectionIO ~> F =
+      new (ConnectionIO ~> F) {
+        override def apply[T](fa: ConnectionIO[T]): F[T] =
+          fa.foldMap(sinkXA.interpret).run(c)
+      }
 
     // Open a connection in `F` via the sink transactor. Need patmat due to the existential.
     val conn: Resource[F, Connection] =
@@ -72,22 +73,9 @@ object StreamingCopy extends IOApp.Simple {
 
     // Given a Connection we can construct the stream we want.
     def mkStream(c: Connection): Stream[F, C] = {
-
-      // Now we can interpret a ConnectionIO into a Stream of F via the sink interpreter.
-      def evalS(f: ConnectionIO[?]): Stream[F, Nothing] =
-        Stream.eval(interpS(f)(c)).drain
-
-      // And can thus lift all the sink operations into Stream of F
-      val sinkʹ = (a: A) => evalS(sink(sourceToSink(a)))
-      val before = evalS(sinkXA.strategy.before)
-      val after = evalS(sinkXA.strategy.after)
-      def oops(t: Throwable) = evalS(sinkXA.strategy.oops <* FC.raiseError(t))
-
-      // And construct our final stream.
-      (before ++ source.transact(sourceXA).flatMap(sinkʹ) ++ after).onError {
-        case NonFatal(e) => oops(e)
-      }
-
+      val interp = interpS(c)
+      Stream.resource(sinkXA.strategy.resource.mapK(interp)) >>
+        source.transact(sourceXA).flatMap(a => Stream.eval(interp(sink(sourceToSink(a)))))
     }
 
     // And we're done!

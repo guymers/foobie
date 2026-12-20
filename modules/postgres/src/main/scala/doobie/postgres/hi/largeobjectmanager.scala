@@ -4,7 +4,7 @@
 
 package doobie.postgres.hi
 
-import cats.syntax.apply.*
+import cats.effect.kernel.syntax.monadCancel.*
 import cats.syntax.flatMap.*
 import cats.syntax.functor.*
 import doobie.postgres.PFLO
@@ -28,10 +28,10 @@ object largeobjectmanager {
     PFLOM.delete(a)
 
   def open[A](a: Long, b: Int)(k: LargeObjectIO[A]): LargeObjectManagerIO[A] =
-    PFLOM.open(a, b) >>= (PFLOM.embed(_, k <* PFLO.close))
+    PFLOM.open(a, b).bracket(PFLOM.embed(_, k))(PFLOM.embed(_, PFLO.close))
 
   def open[A](a: Long)(k: LargeObjectIO[A]): LargeObjectManagerIO[A] =
-    PFLOM.open(a) >>= (PFLOM.embed(_, k <* PFLO.close))
+    PFLOM.open(a).bracket(PFLOM.embed(_, k))(PFLOM.embed(_, PFLO.close))
 
   def unlink(a: Long): LargeObjectManagerIO[Unit] =
     PFLOM.unlink(a)

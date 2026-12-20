@@ -11,6 +11,7 @@ import cats.effect.kernel.Sync
 import cats.free.Free as FF // alias because some algebras have an op called Free
 import cats.~>
 import org.postgresql.largeobject.LargeObject
+import org.postgresql.util.ByteStreamWriter
 
 import java.io.InputStream
 import java.io.OutputStream
@@ -48,7 +49,6 @@ object largeobject { module =>
       def handleErrorWith[A](fa: LargeObjectIO[A])(f: Throwable => LargeObjectIO[A]): F[A]
       def monotonic: F[FiniteDuration]
       def realTime: F[FiniteDuration]
-      def delay[A](thunk: => A): F[A]
       def suspend[A](hint: Sync.Type)(thunk: => A): F[A]
       def forceR[A, B](fa: LargeObjectIO[A])(fb: LargeObjectIO[B]): F[B]
       def uncancelable[A](body: Poll[LargeObjectIO] => LargeObjectIO[A]): F[A]
@@ -60,6 +60,7 @@ object largeobject { module =>
       def close: F[Unit]
       def copy: F[LargeObject]
       def getInputStream: F[InputStream]
+      def getInputStream(a: Int, b: Long): F[InputStream]
       def getInputStream(a: Long): F[InputStream]
       def getLongOID: F[Long]
       def getOutputStream: F[OutputStream]
@@ -76,6 +77,7 @@ object largeobject { module =>
       def truncate64(a: Long): F[Unit]
       def write(a: Array[Byte]): F[Unit]
       def write(a: Array[Byte], b: Int, c: Int): F[Unit]
+      def write(a: ByteStreamWriter): F[Unit]
 
     }
 
@@ -127,7 +129,10 @@ object largeobject { module =>
     case object GetInputStream extends LargeObjectOp[InputStream] {
       def visit[F[_]](v: Visitor[F]) = v.getInputStream
     }
-    case class GetInputStream1(a: Long) extends LargeObjectOp[InputStream] {
+    case class GetInputStream1(a: Int, b: Long) extends LargeObjectOp[InputStream] {
+      def visit[F[_]](v: Visitor[F]) = v.getInputStream(a, b)
+    }
+    case class GetInputStream2(a: Long) extends LargeObjectOp[InputStream] {
       def visit[F[_]](v: Visitor[F]) = v.getInputStream(a)
     }
     case object GetLongOID extends LargeObjectOp[Long] {
@@ -175,6 +180,9 @@ object largeobject { module =>
     case class Write1(a: Array[Byte], b: Int, c: Int) extends LargeObjectOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.write(a, b, c)
     }
+    case class Write2(a: ByteStreamWriter) extends LargeObjectOp[Unit] {
+      def visit[F[_]](v: Visitor[F]) = v.write(a)
+    }
 
   }
   import LargeObjectOp.*
@@ -183,11 +191,9 @@ object largeobject { module =>
   val unit: LargeObjectIO[Unit] = FF.pure[LargeObjectOp, Unit](())
   def pure[A](a: A): LargeObjectIO[A] = FF.pure[LargeObjectOp, A](a)
   def raw[A](f: LargeObject => A): LargeObjectIO[A] = FF.liftF(Raw(f))
-  def embed[F[_], J, A](j: J, fa: FF[F, A])(using ev: Embeddable[F, J]): FF[LargeObjectOp, A] =
-    FF.liftF(Embed(ev.embed(j, fa)))
+  def embed[F[_], J, A](j: J, fa: FF[F, A])(using ev: Embeddable[F, J]): FF[LargeObjectOp, A] = FF.liftF(Embed(ev.embed(j, fa)))
   def raiseError[A](err: Throwable): LargeObjectIO[A] = FF.liftF[LargeObjectOp, A](RaiseError(err))
-  def handleErrorWith[A](fa: LargeObjectIO[A])(f: Throwable => LargeObjectIO[A]): LargeObjectIO[A] =
-    FF.liftF[LargeObjectOp, A](HandleErrorWith(fa, f))
+  def handleErrorWith[A](fa: LargeObjectIO[A])(f: Throwable => LargeObjectIO[A]): LargeObjectIO[A] = FF.liftF[LargeObjectOp, A](HandleErrorWith(fa, f))
   val monotonic = FF.liftF[LargeObjectOp, FiniteDuration](Monotonic)
   val realtime = FF.liftF[LargeObjectOp, FiniteDuration](Realtime)
   def delay[A](thunk: => A) = FF.liftF[LargeObjectOp, A](Suspend(Sync.Type.Delay, () => thunk))
@@ -204,7 +210,8 @@ object largeobject { module =>
   val close: LargeObjectIO[Unit] = FF.liftF(Close)
   val copy: LargeObjectIO[LargeObject] = FF.liftF(Copy)
   val getInputStream: LargeObjectIO[InputStream] = FF.liftF(GetInputStream)
-  def getInputStream(a: Long): LargeObjectIO[InputStream] = FF.liftF(GetInputStream1(a))
+  def getInputStream(a: Int, b: Long): LargeObjectIO[InputStream] = FF.liftF(GetInputStream1(a, b))
+  def getInputStream(a: Long): LargeObjectIO[InputStream] = FF.liftF(GetInputStream2(a))
   val getLongOID: LargeObjectIO[Long] = FF.liftF(GetLongOID)
   val getOutputStream: LargeObjectIO[OutputStream] = FF.liftF(GetOutputStream)
   def read(a: Array[Byte], b: Int, c: Int): LargeObjectIO[Int] = FF.liftF(Read(a, b, c))
@@ -220,6 +227,7 @@ object largeobject { module =>
   def truncate64(a: Long): LargeObjectIO[Unit] = FF.liftF(Truncate64(a))
   def write(a: Array[Byte]): LargeObjectIO[Unit] = FF.liftF(Write(a))
   def write(a: Array[Byte], b: Int, c: Int): LargeObjectIO[Unit] = FF.liftF(Write1(a, b, c))
+  def write(a: ByteStreamWriter): LargeObjectIO[Unit] = FF.liftF(Write2(a))
 
   private val monad = FF.catsFreeMonadForFree[LargeObjectOp]
 
@@ -232,17 +240,14 @@ object largeobject { module =>
       override def flatMap[A, B](fa: LargeObjectIO[A])(f: A => LargeObjectIO[B]): LargeObjectIO[B] = monad.flatMap(fa)(f)
       override def tailRecM[A, B](a: A)(f: A => LargeObjectIO[Either[A, B]]): LargeObjectIO[B] = monad.tailRecM(a)(f)
       override def raiseError[A](e: Throwable): LargeObjectIO[A] = module.raiseError(e)
-      override def handleErrorWith[A](fa: LargeObjectIO[A])(f: Throwable => LargeObjectIO[A]): LargeObjectIO[A] =
-        module.handleErrorWith(fa)(f)
+      override def handleErrorWith[A](fa: LargeObjectIO[A])(f: Throwable => LargeObjectIO[A]): LargeObjectIO[A] = module.handleErrorWith(fa)(f)
       override def monotonic: LargeObjectIO[FiniteDuration] = module.monotonic
       override def realTime: LargeObjectIO[FiniteDuration] = module.realtime
       override def suspend[A](hint: Sync.Type)(thunk: => A): LargeObjectIO[A] = module.suspend(hint)(thunk)
       override def forceR[A, B](fa: LargeObjectIO[A])(fb: LargeObjectIO[B]): LargeObjectIO[B] = module.forceR(fa)(fb)
-      override def uncancelable[A](body: Poll[LargeObjectIO] => LargeObjectIO[A]): LargeObjectIO[A] =
-        module.uncancelable(body)
+      override def uncancelable[A](body: Poll[LargeObjectIO] => LargeObjectIO[A]): LargeObjectIO[A] = module.uncancelable(body)
       override def canceled: LargeObjectIO[Unit] = module.canceled
-      override def onCancel[A](fa: LargeObjectIO[A], fin: LargeObjectIO[Unit]): LargeObjectIO[A] =
-        module.onCancel(fa, fin)
+      override def onCancel[A](fa: LargeObjectIO[A], fin: LargeObjectIO[Unit]): LargeObjectIO[A] = module.onCancel(fa, fin)
     }
 
   given MonoidLargeObjectIO[A](using M: Monoid[A]): Monoid[LargeObjectIO[A]] =
