@@ -8,12 +8,13 @@ import org.openjdk.jmh.annotations.*
 
 import java.sql.Connection
 import java.sql.DriverManager
+import scala.compiletime.uninitialized
 
 @State(Scope.Thread)
 class PostgresConnectionState {
 
-  var connection: Connection = _
-  var xa: Transactor[IO] = _
+  var connection: Connection = uninitialized
+  var xa: Transactor[IO] = uninitialized
 
   @Setup()
   def setup(): Unit = {

@@ -20,15 +20,12 @@ import zio.durationInt
 import zio.test.TestAspect
 import zio.test.ZIOSpec
 
-abstract class H2DatabaseSpec extends ZIOSpec[Transactor[Task]] { self =>
-  protected implicit val instance: Sync[Task] = H2DatabaseSpec.instance
+abstract class H2DatabaseSpec extends ZIOSpec[Transactor[Task]] {
+  protected given instance: Sync[Task] = H2DatabaseSpec.instance
 
-  def transact[A](io: ConnectionIO[A]): ZIO[Transactor[Task], Throwable, A] = {
-    ZIO.serviceWithZIO[Transactor[Task]](_.trans(instance)(io))
-  }
-
-  implicit class ConnectionIOExtension[A](c: ConnectionIO[A]) {
-    def transact: ZIO[Transactor[Task], Throwable, A] = self.transact(c)
+  extension [A](io: ConnectionIO[A]) {
+    def transact: ZIO[Transactor[Task], Throwable, A] =
+      ZIO.serviceWithZIO[Transactor[Task]](_.trans(using instance)(io))
   }
 
   override val bootstrap = H2DatabaseSpec.layer
@@ -51,14 +48,14 @@ object H2DatabaseSpec {
 
   private def create(database: String) = {
     import zio.interop.catz.zioResourceSyntax
-    inMemoryPooled(database, maxConnections = maxConnections)(instance).toScopedZIO
+    inMemoryPooled(database, maxConnections = maxConnections)(using instance).toScopedZIO
   }
 
   private def inMemoryPooled[M[_]](
     database: String,
     maxConnections: Int,
     strategy: Strategy = Strategy.default,
-  )(implicit M: Sync[M]): Resource[M, Transactor[M]] = {
+  )(using M: Sync[M]): Resource[M, Transactor[M]] = {
 
     def createPool = {
       val pool = JdbcConnectionPool.create(show"jdbc:h2:mem:$database", "sa", "")

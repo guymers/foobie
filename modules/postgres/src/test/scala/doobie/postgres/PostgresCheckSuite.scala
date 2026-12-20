@@ -23,7 +23,7 @@ import scala.collection.immutable.SortedSet
 
 object PostgresCheckSuite extends PostgresDatabaseSpec {
   import DatabaseType.*
-  import doobie.postgres.instances.uuid.*
+  import doobie.postgres.instances.uuid.given
 
   private def set[A: Ordering](as: A*) = SortedSet(as*)
 
@@ -171,18 +171,18 @@ object PostgresCheckSuite extends PostgresDatabaseSpec {
     assertTrue(errorClasses == List(classOf[ParameterTypeError]))
   }
 
-  sealed abstract class DatabaseType(val value: String) extends Product with Serializable
+  enum DatabaseType(val value: String) {
+    case Bytes extends DatabaseType("BYTEA")
+    case Date extends DatabaseType("DATE")
+    case Timestamp extends DatabaseType("TIMESTAMP")
+    case TimestampTZ extends DatabaseType("TIMESTAMPTZ")
+    case Text extends DatabaseType("TEXT")
+    case Time extends DatabaseType("TIME")
+    case TimeTZ extends DatabaseType("TIMETZ")
+    case UUID extends DatabaseType("UUID")
+  }
   object DatabaseType {
-    case object Bytes extends DatabaseType("BYTEA")
-    case object Date extends DatabaseType("DATE")
-    case object Timestamp extends DatabaseType("TIMESTAMP")
-    case object TimestampTZ extends DatabaseType("TIMESTAMPTZ")
-    case object Text extends DatabaseType("TEXT")
-    case object Time extends DatabaseType("TIME")
-    case object TimeTZ extends DatabaseType("TIMETZ")
-    case object UUID extends DatabaseType("UUID")
-
-    implicit val ordering: Ordering[DatabaseType] = Ordering.by(_.value)
+    given Ordering[DatabaseType] = Ordering.by(_.value)
 
     val all = SortedSet(Bytes, Date, Timestamp, TimestampTZ, Text, Time, TimeTZ, UUID)
   }

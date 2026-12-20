@@ -10,5 +10,5 @@ import java.util.UUID
 
 object uuid {
 
-  implicit val UuidType: Meta[UUID] = Meta.Advanced.other[UUID]("uuid")
+  given UuidType: Meta[UUID] = Meta.Advanced.other[UUID]("uuid")
 }

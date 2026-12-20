@@ -70,7 +70,7 @@ object resultset {
    * Read a value of type `A`.
    * @group Results
    */
-  def get[A](implicit A: Read[A]): ResultSetIO[A] =
+  def get[A](using A: Read[A]): ResultSetIO[A] =
     A.get
 
   /**
@@ -80,7 +80,7 @@ object resultset {
    * @group Results
    */
   @SuppressWarnings(Array("org.wartremover.warts.MutableDataStructures", "org.wartremover.warts.While"))
-  def build[F[_], A](implicit F: Factory[A, F[A]], A: Read[A]): ResultSetIO[F[A]] =
+  def build[F[_], A](using F: Factory[A, F[A]], A: Read[A]): ResultSetIO[F[A]] =
     FRS.raw { rs =>
       val b = F.newBuilder
       while (rs.next) {
@@ -96,7 +96,7 @@ object resultset {
    * @group Results
    */
   @SuppressWarnings(Array("org.wartremover.warts.MutableDataStructures", "org.wartremover.warts.While"))
-  def buildPair[F[_, _], A, B](implicit F: Factory[(A, B), F[A, B]], A: Read[(A, B)]): ResultSetIO[F[A, B]] =
+  def buildPair[F[_, _], A, B](using F: Factory[(A, B), F[A, B]], A: Read[(A, B)]): ResultSetIO[F[A, B]] =
     FRS.raw { rs =>
       val b = F.newBuilder
       while (rs.next) {
@@ -113,7 +113,7 @@ object resultset {
    * @group Results
    */
   @SuppressWarnings(Array("org.wartremover.warts.MutableDataStructures", "org.wartremover.warts.While"))
-  def buildMap[F[_], A, B](f: A => B)(implicit F: Factory[B, F[B]], A: Read[A]): ResultSetIO[F[B]] =
+  def buildMap[F[_], A, B](f: A => B)(using F: Factory[B, F[B]], A: Read[A]): ResultSetIO[F[B]] =
     FRS.raw { rs =>
       val b = F.newBuilder
       while (rs.next) {
@@ -150,7 +150,7 @@ object resultset {
    * Updates a value of type `A`.
    * @group Updating
    */
-  def update[A](a: A)(implicit A: Write[A]): ResultSetIO[Unit] =
+  def update[A](a: A)(using A: Write[A]): ResultSetIO[Unit] =
     A.update(a)
 
   /**
@@ -186,7 +186,7 @@ object resultset {
     "org.wartremover.warts.Var",
     "org.wartremover.warts.While",
   ))
-  def getNextChunkV[A](chunkSize: Int)(implicit A: Read[A]): ResultSetIO[Vector[A]] =
+  def getNextChunkV[A](chunkSize: Int)(using A: Read[A]): ResultSetIO[Vector[A]] =
     FRS.raw { rs =>
       var n = chunkSize
       val b = Vector.newBuilder[A]

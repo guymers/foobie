@@ -61,11 +61,12 @@ object enumeration {
   def pgEnum(e: Enumeration, name: String): Meta[e.Value] =
     pgEnumString[e.Value](
       name,
-      a =>
+      a => {
         try e.withName(a)
         catch {
           case _: NoSuchElementException => throw InvalidEnum[e.Value](a)
-        },
+        }
+      },
       _.toString,
     )
 
@@ -73,15 +74,16 @@ object enumeration {
    * Construct a `Meta` for value members of the given Java `enum`.
    */
   @SuppressWarnings(Array("org.wartremover.warts.AsInstanceOf", "org.wartremover.warts.Throw"))
-  def pgJavaEnum[E <: java.lang.Enum[E]: TypeName](name: String)(implicit E: ClassTag[E]): Meta[E] = {
+  def pgJavaEnum[E <: java.lang.Enum[E]: TypeName](name: String)(using E: ClassTag[E]): Meta[E] = {
     val clazz = E.runtimeClass.asInstanceOf[Class[E]]
     pgEnumString[E](
       name,
-      a =>
+      a => {
         try java.lang.Enum.valueOf(clazz, a)
         catch {
           case _: IllegalArgumentException => throw InvalidEnum[E](a)
-        },
+        }
+      },
       _.name,
     )
   }

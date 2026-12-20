@@ -30,7 +30,7 @@ object copyin { module =>
   object CopyInOp {
 
     // Given a PGCopyIn we can embed a CopyInIO program in any algebra that understands embedding.
-    implicit val CopyInOpEmbeddable: Embeddable[CopyInOp, PGCopyIn] =
+    given CopyInOpEmbeddable: Embeddable[CopyInOp, PGCopyIn] =
       new Embeddable[CopyInOp, PGCopyIn] {
         def embed[A](j: PGCopyIn, fa: FF[CopyInOp, A]) = Embedded.CopyIn(j, fa)
       }
@@ -70,16 +70,16 @@ object copyin { module =>
     }
 
     // Common operations for all algebras.
-    final case class Raw[A](f: PGCopyIn => A) extends CopyInOp[A] {
+    case class Raw[A](f: PGCopyIn => A) extends CopyInOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raw(f)
     }
-    final case class Embed[A](e: Embedded[A]) extends CopyInOp[A] {
+    case class Embed[A](e: Embedded[A]) extends CopyInOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.embed(e)
     }
-    final case class RaiseError[A](e: Throwable) extends CopyInOp[A] {
+    case class RaiseError[A](e: Throwable) extends CopyInOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raiseError(e)
     }
-    final case class HandleErrorWith[A](fa: CopyInIO[A], f: Throwable => CopyInIO[A]) extends CopyInOp[A] {
+    case class HandleErrorWith[A](fa: CopyInIO[A], f: Throwable => CopyInIO[A]) extends CopyInOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.handleErrorWith(fa)(f)
     }
     case object Monotonic extends CopyInOp[FiniteDuration] {
@@ -88,22 +88,22 @@ object copyin { module =>
     case object Realtime extends CopyInOp[FiniteDuration] {
       def visit[F[_]](v: Visitor[F]) = v.realTime
     }
-    final case class Suspend[A](hint: Sync.Type, thunk: () => A) extends CopyInOp[A] {
+    case class Suspend[A](hint: Sync.Type, thunk: () => A) extends CopyInOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.suspend(hint)(thunk())
     }
-    final case class ForceR[A, B](fa: CopyInIO[A], fb: CopyInIO[B]) extends CopyInOp[B] {
+    case class ForceR[A, B](fa: CopyInIO[A], fb: CopyInIO[B]) extends CopyInOp[B] {
       def visit[F[_]](v: Visitor[F]) = v.forceR(fa)(fb)
     }
-    final case class Uncancelable[A](body: Poll[CopyInIO] => CopyInIO[A]) extends CopyInOp[A] {
+    case class Uncancelable[A](body: Poll[CopyInIO] => CopyInIO[A]) extends CopyInOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.uncancelable(body)
     }
-    final case class Poll1[A](poll: Any, fa: CopyInIO[A]) extends CopyInOp[A] {
+    case class Poll1[A](poll: Any, fa: CopyInIO[A]) extends CopyInOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.poll(poll, fa)
     }
     case object Canceled extends CopyInOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.canceled
     }
-    final case class OnCancel[A](fa: CopyInIO[A], fin: CopyInIO[Unit]) extends CopyInOp[A] {
+    case class OnCancel[A](fa: CopyInIO[A], fin: CopyInIO[Unit]) extends CopyInOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.onCancel(fa, fin)
     }
 
@@ -120,7 +120,7 @@ object copyin { module =>
     case object GetFieldCount extends CopyInOp[Int] {
       def visit[F[_]](v: Visitor[F]) = v.getFieldCount
     }
-    final case class GetFieldFormat(a: Int) extends CopyInOp[Int] {
+    case class GetFieldFormat(a: Int) extends CopyInOp[Int] {
       def visit[F[_]](v: Visitor[F]) = v.getFieldFormat(a)
     }
     case object GetFormat extends CopyInOp[Int] {
@@ -132,10 +132,10 @@ object copyin { module =>
     case object IsActive extends CopyInOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.isActive
     }
-    final case class WriteToCopy(a: Array[Byte], b: Int, c: Int) extends CopyInOp[Unit] {
+    case class WriteToCopy(a: Array[Byte], b: Int, c: Int) extends CopyInOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeToCopy(a, b, c)
     }
-    final case class WriteToCopy1(a: ByteStreamWriter) extends CopyInOp[Unit] {
+    case class WriteToCopy1(a: ByteStreamWriter) extends CopyInOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeToCopy(a)
     }
 
@@ -146,7 +146,7 @@ object copyin { module =>
   val unit: CopyInIO[Unit] = FF.pure[CopyInOp, Unit](())
   def pure[A](a: A): CopyInIO[A] = FF.pure[CopyInOp, A](a)
   def raw[A](f: PGCopyIn => A): CopyInIO[A] = FF.liftF(Raw(f))
-  def embed[F[_], J, A](j: J, fa: FF[F, A])(implicit ev: Embeddable[F, J]): FF[CopyInOp, A] =
+  def embed[F[_], J, A](j: J, fa: FF[F, A])(using ev: Embeddable[F, J]): FF[CopyInOp, A] =
     FF.liftF(Embed(ev.embed(j, fa)))
   def raiseError[A](err: Throwable): CopyInIO[A] = FF.liftF[CopyInOp, A](RaiseError(err))
   def handleErrorWith[A](fa: CopyInIO[A])(f: Throwable => CopyInIO[A]): CopyInIO[A] =
@@ -178,7 +178,7 @@ object copyin { module =>
   private val monad = FF.catsFreeMonadForFree[CopyInOp]
 
   // Typeclass instances for CopyInIO
-  implicit val SyncCopyInIO: Sync[CopyInIO] =
+  given SyncCopyInIO: Sync[CopyInIO] =
     new Sync[CopyInIO] {
       override val rootCancelScope = CancelScope.Cancelable
       override def pure[A](x: A): CopyInIO[A] = monad.pure(x)
@@ -197,7 +197,7 @@ object copyin { module =>
       override def onCancel[A](fa: CopyInIO[A], fin: CopyInIO[Unit]): CopyInIO[A] = module.onCancel(fa, fin)
     }
 
-  implicit def MonoidCopyInIO[A](implicit M: Monoid[A]): Monoid[CopyInIO[A]] =
+  given MonoidCopyInIO[A](using M: Monoid[A]): Monoid[CopyInIO[A]] =
     new Monoid[CopyInIO[A]] {
       override val empty = monad.pure(M.empty)
       override def combine(x: CopyInIO[A], y: CopyInIO[A]) =

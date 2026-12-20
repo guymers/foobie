@@ -13,43 +13,29 @@ import doobie.HC
 import doobie.free.connection.ConnectionIO
 import doobie.util.transactor.Transactor
 
-import scala.language.implicitConversions
-
-class ConnectionIOOps[A](ma: ConnectionIO[A]) {
-  def transact[M[_]](xa: Transactor[M])(implicit M: MonadCancelThrow[M]): M[A] = xa.trans.apply(ma)
-}
-
-class OptionTConnectionIOOps[A](ma: OptionT[ConnectionIO, A]) {
-  def transact[M[_]: MonadCancelThrow](xa: Transactor[M]): OptionT[M, A] =
-    OptionT(
-      xa.trans.apply(ma.orElseF(HC.rollback.as(None)).value),
-    )
-}
-
-class EitherTConnectionIOOps[E, A](ma: EitherT[ConnectionIO, E, A]) {
-  def transact[M[_]: MonadCancelThrow](xa: Transactor[M]): EitherT[M, E, A] =
-    EitherT(
-      xa.trans.apply(ma.leftSemiflatMap(HC.rollback.as(_)).value),
-    )
-}
-
-class KleisliConnectionIOOps[A, B](ma: Kleisli[ConnectionIO, A, B]) {
-  def transact[M[_]: MonadCancelThrow](xa: Transactor[M]): Kleisli[M, A, B] =
-    ma.mapK(xa.trans)
-}
-
 trait ToConnectionIOOps {
-  implicit def toConnectionIOOps[A](ma: ConnectionIO[A]): ConnectionIOOps[A] =
-    new ConnectionIOOps(ma)
+  extension [A](ma: ConnectionIO[A]) {
+    def transact[M[_]](xa: Transactor[M])(using MonadCancelThrow[M]): M[A] = xa.trans.apply(ma)
+  }
 
-  implicit def toOptionTConnectionIOOps[A](ma: OptionT[ConnectionIO, A]): OptionTConnectionIOOps[A] =
-    new OptionTConnectionIOOps(ma)
+  extension [A](ma: OptionT[ConnectionIO, A]) {
+    def transact[M[_]: MonadCancelThrow](xa: Transactor[M]): OptionT[M, A] =
+      OptionT(
+        xa.trans.apply(ma.orElseF(HC.rollback.as(None)).value),
+      )
+  }
 
-  implicit def toEitherTConnectionIOOps[E, A](ma: EitherT[ConnectionIO, E, A]): EitherTConnectionIOOps[E, A] =
-    new EitherTConnectionIOOps(ma)
+  extension [E, A](ma: EitherT[ConnectionIO, E, A]) {
+    def transact[M[_]: MonadCancelThrow](xa: Transactor[M]): EitherT[M, E, A] =
+      EitherT(
+        xa.trans.apply(ma.leftSemiflatMap(HC.rollback.as(_)).value),
+      )
+  }
 
-  implicit def toKleisliConnectionIOOps[A, B](ma: Kleisli[ConnectionIO, A, B]): KleisliConnectionIOOps[A, B] =
-    new KleisliConnectionIOOps[A, B](ma)
+  extension [A, B](ma: Kleisli[ConnectionIO, A, B]) {
+    def transact[M[_]: MonadCancelThrow](xa: Transactor[M]): Kleisli[M, A, B] =
+      ma.mapK(xa.trans)
+  }
 }
 
 object connectionio extends ToConnectionIOOps

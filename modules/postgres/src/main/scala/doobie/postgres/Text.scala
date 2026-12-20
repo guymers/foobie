@@ -8,7 +8,7 @@ import cats.ContravariantSemigroupal
 import cats.Foldable
 import cats.syntax.foldable.*
 
-import scala.annotation.nowarn
+import scala.deriving.Mirror
 
 /**
  * Typeclass for types that can be written as Postgres literal text, using the
@@ -59,8 +59,8 @@ trait Text[A] { outer =>
 }
 
 @SuppressWarnings(Array("org.wartremover.warts.MutableDataStructures"))
-object Text extends TextInstances0 with TextPlatform {
-  def apply[A](implicit ev: Text[A]): ev.type = ev
+object Text extends TextInstances0 {
+  def apply[A](using ev: Text[A]): ev.type = ev
 
   val DELIMETER: Char = '\t'
   val NULL: String = "\\N"
@@ -76,14 +76,14 @@ object Text extends TextInstances0 with TextPlatform {
   }
 
   /** `Text` is both contravariant and semigroupal. */
-  implicit val CsvContravariantSemigroupal: ContravariantSemigroupal[Text] =
+  given CsvContravariantSemigroupal: ContravariantSemigroupal[Text] =
     new ContravariantSemigroupal[Text] {
       def contramap[A, B](fa: Text[A])(f: B => A) = fa.contramap(f)
       def product[A, B](fa: Text[A], fb: Text[B]): Text[(A, B)] = fa.product(fb)
     }
 
   // String encoder escapes any embedded `QUOTE` characters.
-  implicit val stringInstance: Text[String] =
+  given stringInstance: Text[String] =
     new Text[String] {
 
       // Standard char encodings that don't differ in array context
@@ -121,26 +121,26 @@ object Text extends TextInstances0 with TextPlatform {
     }
 
   // Char
-  implicit val charInstance: Text[Char] = instance((n, sb) => { val _ = sb.append(n.toString) })
+  given charInstance: Text[Char] = instance((n, sb) => { val _ = sb.append(n.toString) })
 
   // Primitive Numerics
-  implicit val intInstance: Text[Int] = instance((n, sb) => { val _ = sb.append(n) })
-  implicit val shortInstance: Text[Short] = instance((n, sb) => { val _ = sb.append(n) })
-  implicit val longInstance: Text[Long] = instance((n, sb) => { val _ = sb.append(n) })
-  implicit val floatInstance: Text[Float] = instance((n, sb) => { val _ = sb.append(n) })
-  implicit val doubleInstance: Text[Double] = instance((n, sb) => { val _ = sb.append(n) })
+  given intInstance: Text[Int] = instance((n, sb) => { val _ = sb.append(n) })
+  given shortInstance: Text[Short] = instance((n, sb) => { val _ = sb.append(n) })
+  given longInstance: Text[Long] = instance((n, sb) => { val _ = sb.append(n) })
+  given floatInstance: Text[Float] = instance((n, sb) => { val _ = sb.append(n) })
+  given doubleInstance: Text[Double] = instance((n, sb) => { val _ = sb.append(n) })
 
   // Big Numerics
-  implicit val bigDecimalInstance: Text[BigDecimal] = instance { (n, sb) => { val _ = sb.append(n.toString) } }
+  given bigDecimalInstance: Text[BigDecimal] = instance { (n, sb) => { val _ = sb.append(n.toString) } }
 
   // Boolean
-  implicit val booleanInstance: Text[Boolean] =
+  given booleanInstance: Text[Boolean] =
     instance((b, sb) => { val _ = sb.append(b) })
 
   // Date, Time, etc.
 
   // Byte arrays in \\x01A3DD.. format.
-  implicit val byteArrayInstance: Text[Array[Byte]] = instance { (bs, sb) =>
+  given byteArrayInstance: Text[Array[Byte]] = instance { (bs, sb) =>
     val _ = sb.append("\\\\x")
     if (bs.length > 0) {
       val hex = BigInt(1, bs).toString(16)
@@ -151,22 +151,37 @@ object Text extends TextInstances0 with TextPlatform {
     }
   }
 
-  implicit val byteListInstance: Text[List[Byte]] = byteArrayInstance.contramap(_.toArray)
+  given byteListInstance: Text[List[Byte]] = byteArrayInstance.contramap(_.toArray)
 
   // Any non-option Text can be lifted to Option
-  implicit def option[A](implicit csv: Text[A]): Text[Option[A]] = instance {
+  given option[A](using csv: Text[A]): Text[Option[A]] = instance {
     case (Some(a), sb) => csv.unsafeEncode(a, sb)
     case (None, sb) => val _ = sb.append(Text.NULL)
   }
+
+  // EmptyTuple isn't a valid Text but a single-element Tuple is
+  given [A](using csv: Text[A]): Text[A *: EmptyTuple] =
+    csv.contramap(_.head)
+
+  // Tuples of more that one element
+  given [H, T <: Tuple](using h: Text[H], t: Text[T]): Text[H *: T] =
+    h.product(t).contramap(l => (l.head, l.tail))
+
+  // Put is available for single-element products.
+  given derived[P <: Product, A](using
+    m: Mirror.ProductOf[P],
+    i: m.MirroredElemTypes =:= A,
+    t: Text[A],
+  ): Text[P] =
+    t.contramap(p => i(Tuple.fromProductTyped(p)))
 
 }
 
 trait TextInstances0 extends TextInstances1 { this: Text.type =>
 
   // Iterable and views thereof, as [nested] ARRAY
-  @nowarn("msg=.*Modification of variable first within a closure causes it to be boxed.*")
   @SuppressWarnings(Array("org.wartremover.warts.MutableDataStructures", "org.wartremover.warts.Var"))
-  implicit def iterableInstance[F[_], A](implicit ev: Text[A], f: F[A] => Iterable[A]): Text[F[A]] =
+  given iterableInstance[F[_], A](using ev: Text[A], f: F[A] => Iterable[A]): Text[F[A]] =
     instance { (fa, sb) =>
       var first = true
       val _ = sb.append("{")
@@ -187,7 +202,7 @@ trait TextInstances0 extends TextInstances1 { this: Text.type =>
 trait TextInstances1 { this: Text.type =>
 
   // Foldable, not as fast
-  implicit def foldableInstance[F[_]: Foldable, A](implicit ev: Text[A]): Text[F[A]] =
+  given foldableInstance[F[_]: Foldable, A](using Text[A]): Text[F[A]] =
     iterableInstance[List, A].contramap(_.toList)
 
 }

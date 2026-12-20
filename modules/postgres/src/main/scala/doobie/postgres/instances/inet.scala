@@ -13,7 +13,7 @@ object inet {
 
   // Network Address Types
   @SuppressWarnings(Array("org.wartremover.warts.Null"))
-  implicit val InetType: Meta[InetAddress] = Meta.Advanced.other[PGobject]("inet").timap[InetAddress](o =>
+  given InetType: Meta[InetAddress] = Meta.Advanced.other[PGobject]("inet").timap[InetAddress](o =>
     Option(o).map(a => InetAddress.getByName(a.getValue)).orNull,
   )(a =>
     Option(a).map { a =>

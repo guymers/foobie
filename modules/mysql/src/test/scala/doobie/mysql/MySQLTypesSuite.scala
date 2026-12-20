@@ -53,7 +53,7 @@ object MySQLTypesSuite extends MySQLDatabaseSpec {
     gen: Gen[Any, A],
     skipNone: Boolean = false,
     expected: A => A = identity[A](_),
-  )(implicit g: Get[A], p: Put[A]) = {
+  )(using g: Get[A], p: Put[A]) = {
     suite(show"column ${columnType} as ${g.typeStack.toList.flatten.mkString_(".")}")(
       test("not null") {
         check(gen) { a =>

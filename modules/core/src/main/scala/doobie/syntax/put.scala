@@ -10,27 +10,21 @@ import doobie.util.fragment.Elem.Opt
 import doobie.util.fragment.Fragment
 import doobie.util.pos.Pos
 
-import scala.language.implicitConversions
-
-final class PutOps[A: Put](a: A) {
-  def fr(implicit pos: Pos): Fragment = mkFragment("? ", pos)
-  def fr0(implicit pos: Pos): Fragment = mkFragment("?", pos)
-
-  private def mkFragment(sql: String, pos: Pos) = Fragment(sql, List(Arg(a, Put[A])), Some(pos))
-}
-
-final class OptionPutOps[A: Put](oa: Option[A]) {
-  def fr(implicit pos: Pos): Fragment = mkFragment("? ", pos)
-  def fr0(implicit pos: Pos): Fragment = mkFragment("?", pos)
-
-  private def mkFragment(sql: String, pos: Pos) = Fragment(sql, List(Opt(oa, Put[A])), Some(pos))
-}
-
+@SuppressWarnings(Array("org.wartremover.warts.ImplicitConversion"))
 trait ToPutOps {
-  implicit def toPutOps[A: Put](a: A): PutOps[A] =
-    new PutOps(a)
-  implicit def toOptionPutOps[A: Put](a: Option[A]): OptionPutOps[A] =
-    new OptionPutOps(a)
+  implicit final class PutOps[A: Put](private val a: A) {
+    def fr(using Pos): Fragment = mkFragment("? ")
+    def fr0(using Pos): Fragment = mkFragment("?")
+
+    private def mkFragment(sql: String)(using pos: Pos) = Fragment(sql, List(Arg(a, Put[A])), Some(pos))
+  }
+
+  implicit final class OptionPutOps[A: Put](private val oa: Option[A]) {
+    def fr(using Pos): Fragment = mkFragment("? ")
+    def fr0(using Pos): Fragment = mkFragment("?")
+
+    private def mkFragment(sql: String)(using pos: Pos) = Fragment(sql, List(Opt(oa, Put[A])), Some(pos))
+  }
 }
 
 object put extends ToPutOps

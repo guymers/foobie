@@ -7,7 +7,7 @@ package doobie.postgres
 import cats.syntax.apply.*
 import cats.syntax.functor.*
 import doobie.free.connection.ConnectionIO
-import doobie.postgres.instances.array.*
+import doobie.postgres.instances.array.given
 import doobie.postgres.syntax.fragment.*
 import doobie.syntax.string.*
 import doobie.util.Read
@@ -65,7 +65,7 @@ object TextSuite extends PostgresDatabaseSpec {
   )
 
   // A test type to insert, all optional so we can check NULL
-  final case class Row(
+  case class Row(
     a: Option[String],
     b: Option[Short],
     c: Option[Int],
@@ -77,10 +77,8 @@ object TextSuite extends PostgresDatabaseSpec {
     i: Option[List[Byte]],
     j: Option[List[String]],
     k: Option[List[Int]],
-  )
+  ) derives Read
   object Row {
-    implicit val read: Read[Row] = Read.derived
-
     private val genString = Gen.bounded(0, 2048)(i => Gen.fromRandom(_.nextString(i))).map { str =>
       // filter chars pg can't cope with
       str.replace("\u0000", "") // NUL

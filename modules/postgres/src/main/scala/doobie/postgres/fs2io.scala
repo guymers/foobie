@@ -39,7 +39,7 @@ object fs2io {
     fis: F[InputStream],
     chunkSize: Int,
     closeAfterUse: Boolean = true,
-  )(implicit F: Sync[F]): Stream[F, Byte] = {
+  )(using F: Sync[F]): Stream[F, Byte] = {
 
     def read(is: InputStream, buf: Array[Byte]) = {
       F.blocking(is.read(buf)).map { numBytes =>
@@ -65,7 +65,7 @@ object fs2io {
   def writeOutputStream[F[_]](
     fos: F[OutputStream],
     closeAfterUse: Boolean = true,
-  )(implicit F: Sync[F]): Pipe[F, Byte, Nothing] = s => {
+  )(using F: Sync[F]): Pipe[F, Byte, Nothing] = s => {
 
     def write(os: OutputStream, b: Array[Byte], off: Int, len: Int) = {
       F.interruptible {
@@ -83,7 +83,7 @@ object fs2io {
     withResource(fos, closeAfterUse).flatMap(os => useOs(os) ++ Stream.exec(F.blocking(os.flush())))
   }
 
-  private def withResource[F[_], V <: AutoCloseable](fv: F[V], closeAfterUse: Boolean)(implicit F: Sync[F]) = {
+  private def withResource[F[_], V <: AutoCloseable](fv: F[V], closeAfterUse: Boolean)(using F: Sync[F]) = {
     if (closeAfterUse) {
       Stream.bracket(fv)(v => F.blocking(v.close()))
     } else Stream.eval(fv)

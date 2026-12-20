@@ -8,7 +8,7 @@ import net.postgis.jdbc.geometry.*
 import zio.test.Gen
 
 object PostgisGeographyInstanceSuite extends PostgisDatabaseSpec {
-  import doobie.postgis.instances.geography.*
+  import doobie.postgis.instances.geography.given
   import doobie.postgres.PostgresTypesSuite.suiteGetPut
 
   private val genPoint = for {

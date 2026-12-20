@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit
 @BenchmarkMode(Array(Mode.AverageTime))
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
 class select {
-  import select.*
+  import select.given
 
   // Baseline hand-written JDBC code
   private def jdbcBench(co: Connection, n: Int): Int = {
@@ -71,7 +71,7 @@ class select {
 }
 object select {
 
-  implicit val read3Strings: Read[(String, String, String)] = (
+  given Read[(String, String, String)] = (
     Read[String],
     Read[String],
     Read[String],

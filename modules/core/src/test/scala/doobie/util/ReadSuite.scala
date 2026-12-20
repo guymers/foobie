@@ -12,18 +12,13 @@ import doobie.util.meta.Meta
 import zio.test.assertCompletes
 import zio.test.assertTrue
 
-object ReadSuite extends H2DatabaseSpec with ReadSuitePlatform {
+object ReadSuite extends H2DatabaseSpec {
 
-  case class X(x: Int) extends AnyVal
-
-  case class LenStr1(n: Int, s: String)
-  object LenStr1 {
-    implicit val read: Read[LenStr1] = Read.derived
-  }
+  case class LenStr1(n: Int, s: String) derives Read
 
   case class LenStr2(n: Int, s: String)
   object LenStr2 {
-    implicit val meta: Meta[LenStr2] = Meta[String].timap(s => LenStr2(s.length, s))(_.s)
+    given Meta[LenStr2] = Meta[String].timap(s => LenStr2(s.length, s))(_.s)
   }
 
   case class Widget(n: Int, w: Widget.Inner)
@@ -31,25 +26,13 @@ object ReadSuite extends H2DatabaseSpec with ReadSuitePlatform {
     case class Inner(n: Int, s: String)
   }
 
-  case class Nested(a: String, b: Option[NoneOptional], c: Boolean, d: Option[AllOptional])
-  object Nested {
-    implicit val read: Read[Nested] = Read.derived
-  }
+  case class Nested(a: String, b: Option[NoneOptional], c: Boolean, d: Option[AllOptional]) derives Read
 
-  case class NoneOptional(a: String, b: Int)
-  object NoneOptional {
-    implicit val read: Read[NoneOptional] = Read.derived
-  }
+  case class NoneOptional(a: String, b: Int) derives Read
 
-  case class AllOptional(a: Option[String], b: Option[Int])
-  object AllOptional {
-    implicit val read: Read[AllOptional] = Read.derived
-  }
+  case class AllOptional(a: Option[String], b: Option[Int]) derives Read
 
-  case class Woozle(a: (String, Int), b: (Int, String), c: Boolean)
-  object Woozle {
-    implicit val read: Read[Woozle] = Read.derived
-  }
+  case class Woozle(a: (String, Int), b: (Int, String), c: Boolean) derives Read
 
   override val spec = suite("Read")(
     test("tuples derive") {
@@ -111,28 +94,28 @@ object ReadSuite extends H2DatabaseSpec with ReadSuitePlatform {
     test("select correct columns when combined with `ap`") {
       val r = Read[Int]
       val c = (r, r, r, r, r).tupled
-      fr"SELECT 1, 2, 3, 4, 5".query(c).to[List].transact.map { result =>
+      fr"SELECT 1, 2, 3, 4, 5".query(using c).to[List].transact.map { result =>
         assertTrue(result == List((1, 2, 3, 4, 5)))
       }
     },
     test("select correct columns when combined with `product`") {
       val r = Read[Int].product(Read[Int].product(Read[Int]))
 
-      fr"SELECT 1, 2, 3".query(r).to[List].transact.map { result =>
+      fr"SELECT 1, 2, 3".query(using r).to[List].transact.map { result =>
         assertTrue(result == List((1, (2, 3))))
       }
     },
     test("select correct columns when combined with `productL`") {
       val r = Read[Int].productL(Read[Int])
 
-      fr"SELECT 1, 2".query(r).to[List].transact.map { result =>
+      fr"SELECT 1, 2".query(using r).to[List].transact.map { result =>
         assertTrue(result == List(1))
       }
     },
     test("select correct columns when combined with `productR`") {
       val r = Read[Int].productR(Read[Int])
 
-      fr"SELECT 1, 2".query(r).to[List].transact.map { result =>
+      fr"SELECT 1, 2".query(using r).to[List].transact.map { result =>
         assertTrue(result == List(2))
       }
     },
@@ -149,7 +132,17 @@ object ReadSuite extends H2DatabaseSpec with ReadSuitePlatform {
         assertTrue(d == Nested("a", None, false, Some(AllOptional(None, Some(2)))))
       }
     },
-    suite("platform specific")(platformTests*),
+    test("derives") {
+      case class Foo(a: String, b: Int) derives Read
+      assertCompletes
+    },
+    test("does not auto derive") {
+      val _ = illTyped("""
+        case class Foo(a: String, b: Int)
+        case class Bar(a: String, foo: Foo) derives Read
+      """)
+      assertCompletes
+    },
   )
 
 }

@@ -17,7 +17,7 @@ import java.sql.ResultSet
 import scala.reflect.ClassTag
 
 /**
- * Convenience for introducing a symmetric `Get`/`Put` pair into implicit scope,
+ * Convenience for introducing a symmetric `Get`/`Put` pair into given scope,
  * and for deriving new symmetric pairs. It's important to understand that
  * `Meta` should never be demanded by user methods; instead demand both `Get`
  * and `Put`. The reason for this is that while `Meta` implies `Get` and `Put`,
@@ -37,7 +37,7 @@ final class Meta[A](val get: Get[A], val put: Put[A]) {
     new Meta(get.tmap(f), put.tcontramap(g))
 
   /** Variant of `timap` that allows the reading conversion to fail. */
-  def tiemap[B: TypeName](f: A => Either[String, B])(g: B => A)(implicit showA: Show[A]): Meta[B] =
+  def tiemap[B: TypeName](f: A => Either[String, B])(g: B => A)(using Show[A]): Meta[B] =
     new Meta(get.temap(f), put.contramap(g))
 
 }
@@ -46,10 +46,10 @@ object Meta {
   import doobie.enumerated.JdbcType.{Boolean as JdbcBoolean, *}
 
   /** Summon the `Meta` instance if possible. */
-  def apply[A](implicit ev: Meta[A]): ev.type = ev
+  def apply[A](using ev: Meta[A]): ev.type = ev
 
   /** @group Typeclass Instances */
-  implicit val MetaInvariant: Invariant[Meta] = new Invariant[Meta] {
+  given MetaInvariant: Invariant[Meta] = new Invariant[Meta] {
     override def imap[A, B](fa: Meta[A])(f: A => B)(g: B => A) = fa.imap(f)(g)
   }
 
@@ -149,7 +149,7 @@ object Meta {
   }
 
   /** @group Instances */
-  implicit val ByteMeta: Meta[Byte] =
+  given ByteMeta: Meta[Byte] =
     Basic.one[Byte](
       TinyInt,
       List(SmallInt, Integer, BigInt, Real, Float, Double, Decimal, Numeric, Bit, Char, VarChar, LongVarChar),
@@ -159,7 +159,7 @@ object Meta {
     )
 
   /** @group Instances */
-  implicit val ShortMeta: Meta[Short] =
+  given ShortMeta: Meta[Short] =
     Basic.one[Short](
       SmallInt,
       List(TinyInt, Integer, BigInt, Real, Float, Double, Decimal, Numeric, Bit, Char, VarChar, LongVarChar),
@@ -169,7 +169,7 @@ object Meta {
     )
 
   /** @group Instances */
-  implicit val IntMeta: Meta[Int] =
+  given IntMeta: Meta[Int] =
     Basic.one[Int](
       Integer,
       List(TinyInt, SmallInt, BigInt, Real, Float, Double, Decimal, Numeric, Bit, Char, VarChar, LongVarChar),
@@ -179,7 +179,7 @@ object Meta {
     )
 
   /** @group Instances */
-  implicit val LongMeta: Meta[Long] =
+  given LongMeta: Meta[Long] =
     Basic.one[Long](
       BigInt,
       List(TinyInt, Integer, SmallInt, Real, Float, Double, Decimal, Numeric, Bit, Char, VarChar, LongVarChar),
@@ -189,7 +189,7 @@ object Meta {
     )
 
   /** @group Instances */
-  implicit val FloatMeta: Meta[Float] =
+  given FloatMeta: Meta[Float] =
     Basic.one[Float](
       Real,
       List(TinyInt, Integer, SmallInt, BigInt, Float, Double, Decimal, Numeric, Bit, Char, VarChar, LongVarChar),
@@ -199,7 +199,7 @@ object Meta {
     )
 
   /** @group Instances */
-  implicit val DoubleMeta: Meta[Double] =
+  given DoubleMeta: Meta[Double] =
     Basic.many[Double](
       NonEmptyList.of(Double),
       NonEmptyList.of(Float, Double),
@@ -210,7 +210,7 @@ object Meta {
     )
 
   /** @group Instances */
-  implicit val BigDecimalMeta: Meta[java.math.BigDecimal] =
+  given BigDecimalMeta: Meta[java.math.BigDecimal] =
     Basic.many[java.math.BigDecimal](
       NonEmptyList.of(Numeric),
       NonEmptyList.of(Decimal, Numeric),
@@ -221,7 +221,7 @@ object Meta {
     )
 
   /** @group Instances */
-  implicit val BooleanMeta: Meta[Boolean] =
+  given BooleanMeta: Meta[Boolean] =
     Basic.many[Boolean](
       NonEmptyList.of(Bit, JdbcBoolean),
       NonEmptyList.of(Bit, JdbcBoolean),
@@ -232,7 +232,7 @@ object Meta {
     )
 
   /** @group Instances */
-  implicit val StringMeta: Meta[String] =
+  given StringMeta: Meta[String] =
     Basic.many[String](
       NonEmptyList.of(VarChar, Char, LongVarChar, NChar, NVarChar, LongnVarChar),
       NonEmptyList.of(Char, VarChar, LongVarChar, NChar, NVarChar, LongnVarChar),
@@ -260,7 +260,7 @@ object Meta {
     )
 
   /** @group Instances */
-  implicit val ByteArrayMeta: Meta[Array[Byte]] =
+  given ByteArrayMeta: Meta[Array[Byte]] =
     Basic.many[Array[Byte]](
       NonEmptyList.of(Binary, VarBinary, LongVarBinary),
       NonEmptyList.of(Binary, VarBinary),
@@ -271,13 +271,13 @@ object Meta {
     )
 
   /** @group Instances */
-  implicit val ScalaBigDecimalMeta: Meta[BigDecimal] =
+  given ScalaBigDecimalMeta: Meta[BigDecimal] =
     BigDecimalMeta.imap(BigDecimal.apply)(_.bigDecimal)
 
   // SQL
 
   /** @group Instances */
-  implicit val DateMeta: Meta[java.sql.Date] =
+  given DateMeta: Meta[java.sql.Date] =
     Basic.one[java.sql.Date](
       Date,
       List(Char, VarChar, LongVarChar, Timestamp),
@@ -287,7 +287,7 @@ object Meta {
     )
 
   /** @group Instances */
-  implicit val TimeMeta: Meta[java.sql.Time] =
+  given TimeMeta: Meta[java.sql.Time] =
     Basic.one[java.sql.Time](
       Time,
       List(Char, VarChar, LongVarChar, Timestamp),
@@ -297,7 +297,7 @@ object Meta {
     )
 
   /** @group Instances */
-  implicit val TimestampMeta: Meta[java.sql.Timestamp] =
+  given TimestampMeta: Meta[java.sql.Timestamp] =
     Basic.one[java.sql.Timestamp](
       Timestamp,
       List(Char, VarChar, LongVarChar, Date, Time),
@@ -309,33 +309,33 @@ object Meta {
   // Instances for Java time classes that follow the JDBC specification.
 
   /** @group Instances */
-  implicit val JavaOffsetDateTimeMeta: Meta[java.time.OffsetDateTime] =
+  given JavaOffsetDateTimeMeta: Meta[java.time.OffsetDateTime] =
     Basic.oneObject(TimestampWithTimezone, Nil, classOf[java.time.OffsetDateTime])
 
   /** @group Instances */
-  implicit val JavaLocalDateMeta: Meta[java.time.LocalDate] =
+  given JavaLocalDateMeta: Meta[java.time.LocalDate] =
     Basic.oneObject(Date, Nil, classOf[java.time.LocalDate])
 
   /** @group Instances */
-  implicit val JavaLocalTimeMeta: Meta[java.time.LocalTime] =
+  given JavaLocalTimeMeta: Meta[java.time.LocalTime] =
     Basic.oneObject(Time, Nil, classOf[java.time.LocalTime])
 
   /** @group Instances */
-  implicit val JavaLocalDateTimeMeta: Meta[java.time.LocalDateTime] =
+  given JavaLocalDateTimeMeta: Meta[java.time.LocalDateTime] =
     Basic.oneObject(Timestamp, Nil, classOf[java.time.LocalDateTime])
 
   /** @group Instances */
-  implicit val JavaOffsetTimeMeta: Meta[java.time.OffsetTime] =
+  given JavaOffsetTimeMeta: Meta[java.time.OffsetTime] =
     Basic.oneObject(TimeWithTimezone, Nil, classOf[java.time.OffsetTime])
 
   // extra instances not in the spec
 
   /** @group Instances */
-  implicit val JavaInstantMeta: Meta[java.time.Instant] =
+  given JavaInstantMeta: Meta[java.time.Instant] =
     JavaOffsetDateTimeMeta.imap(_.toInstant)(_.atOffset(java.time.ZoneOffset.UTC))
 
   /** @group Instances */
-  implicit val JavaTimeZoneId: Meta[java.time.ZoneId] = {
+  given JavaTimeZoneId: Meta[java.time.ZoneId] = {
     def parse(str: String) =
       try {
         Right(java.time.ZoneId.of(str))

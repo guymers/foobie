@@ -12,14 +12,11 @@ import zoobie.DatabaseError
 import zoobie.Transactor
 import zoobie.mysql.MySQLConnectionConfig
 
-abstract class MySQLDatabaseSpec extends ZIOSpec[Transactor] { self =>
+abstract class MySQLDatabaseSpec extends ZIOSpec[Transactor] {
 
-  def transact[A](io: ConnectionIO[A]): ZIO[Transactor, DatabaseError, A] = {
-    ZIO.serviceWithZIO[Transactor](_.run(io))
-  }
-
-  implicit class ConnectionIOExtension[A](c: ConnectionIO[A]) {
-    def transact: ZIO[Transactor, DatabaseError, A] = self.transact(c)
+  extension [A](io: ConnectionIO[A]) {
+    def transact: ZIO[Transactor, DatabaseError, A] =
+      ZIO.serviceWithZIO[Transactor](_.run(io))
   }
 
   override val bootstrap = MySQLDatabaseSpec.layer

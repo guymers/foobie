@@ -2,13 +2,9 @@
 // This software is licensed under the MIT License (MIT).
 // For more information see LICENSE or https://opensource.org/licenses/MIT
 
-package doobie
+package doobie.hikari
 
 import com.zaxxer.hikari.HikariDataSource
 import doobie.util.transactor.Transactor
 
-package object hikari {
-
-  type HikariTransactor[M[_]] = Transactor.Aux[M, HikariDataSource]
-
-}
+type HikariTransactor[M[_]] = Transactor.Aux[M, HikariDataSource]

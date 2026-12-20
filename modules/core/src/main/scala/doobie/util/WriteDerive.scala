@@ -11,7 +11,8 @@ import scala.compiletime.erasedValue
 import scala.compiletime.summonInline
 import scala.deriving.Mirror
 
-trait WritePlatform {
+@SuppressWarnings(Array("org.wartremover.warts.Recursion"))
+trait WriteDerive {
 
   inline def summonAll[T <: Tuple]: List[Write[?]] = inline erasedValue[T] match {
     case _: EmptyTuple => Nil
@@ -20,19 +21,21 @@ trait WritePlatform {
 
   inline def derived[A](using m: Mirror.ProductOf[A]): Write[A] = {
     lazy val typeclasses = summonAll[m.MirroredElemTypes]
-    new WritePlatformInstance[A](typeclasses)
+    new WriteDerivedInstance[A](typeclasses)
   }
 }
 
-class WritePlatformInstance[A](typeclasses: => List[Write[?]]) extends Write[A] {
+class WriteDerivedInstance[A](typeclasses: => List[Write[?]]) extends Write[A] {
   private lazy val instances = typeclasses
   override lazy val puts = instances.to(ArraySeq).flatMap(_.puts)
+  @SuppressWarnings(Array("org.wartremover.warts.AsInstanceOf"))
   override def values(a: A) = {
     instances.zipWithIndex.flatMap { case (w: Write[a], i) =>
       val v = a.asInstanceOf[Product].productElement(i).asInstanceOf[a]
       w.values(v)
     }
   }
+  @SuppressWarnings(Array("org.wartremover.warts.AsInstanceOf", "org.wartremover.warts.Var"))
   override def unsafeSet(ps: PreparedStatement, i: Int, a: A) = {
     var index = 0
     var n = i
@@ -44,6 +47,7 @@ class WritePlatformInstance[A](typeclasses: => List[Write[?]]) extends Write[A] 
       n = n + w.length
     }
   }
+  @SuppressWarnings(Array("org.wartremover.warts.AsInstanceOf", "org.wartremover.warts.Var"))
   override def unsafeUpdate(rs: ResultSet, i: Int, a: A) = {
     var index = 0
     var n = i

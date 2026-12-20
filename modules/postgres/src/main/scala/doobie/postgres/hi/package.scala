@@ -2,13 +2,10 @@
 // This software is licensed under the MIT License (MIT).
 // For more information see LICENSE or https://opensource.org/licenses/MIT
 
-package doobie.postgres
+package doobie.postgres.hi
 
-package object hi {
-
-  val PHPC = pgconnection
-  val PHC = connection
-  val PHLO = largeobject
-  val PHLOM = largeobjectmanager
-  val PHLOS = lostreaming
-}
+val PHPC = pgconnection
+val PHC = connection
+val PHLO = largeobject
+val PHLOM = largeobjectmanager
+val PHLOS = lostreaming

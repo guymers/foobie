@@ -29,7 +29,7 @@ sealed abstract class Transactor { self =>
   /**
    * Execute the given [[ConnectionIO]] on a connection using the strategy.
    */
-  def run[A](io: ConnectionIO[A])(implicit trace: Trace): ZIO[Any, DatabaseError, A] = ZIO.scoped {
+  def run[A](io: ConnectionIO[A])(using Trace): ZIO[Any, DatabaseError, A] = ZIO.scoped {
     connection.flatMap(interpret(io)(_))
   }
 
@@ -37,7 +37,7 @@ sealed abstract class Transactor { self =>
    * Executes each [[ConnectionIO]] in the stream individually on a connection
    * using the strategy.
    */
-  def stream[A](s: Stream[ConnectionIO, A])(implicit trace: Trace): ZStream[Any, DatabaseError, A] = {
+  def stream[A](s: Stream[ConnectionIO, A])(using Trace): ZStream[Any, DatabaseError, A] = {
     import zio.stream.interop.fs2z.*
 
     s.translate(new (ConnectionIO ~> Task) {
@@ -53,7 +53,7 @@ sealed abstract class Transactor { self =>
    * be open until the stream completes. This means if the connection came from
    * a pool it will not be returned until the stream completes.
    */
-  def streamSingleConnection[A](s: Stream[ConnectionIO, A])(implicit trace: Trace): ZStream[Any, DatabaseError, A] = {
+  def streamSingleConnection[A](s: Stream[ConnectionIO, A])(using Trace): ZStream[Any, DatabaseError, A] = {
     import zio.stream.interop.fs2z.*
 
     ZStream.scoped[Any](connection).flatMap { conn =>
@@ -68,7 +68,7 @@ sealed abstract class Transactor { self =>
   }
 
   def translate(c: Connection): ConnectionIO ~> Task = {
-    implicit val monad: Monad[Task] = Transactor.sync
+    given Monad[Task] = Transactor.sync
 
     new (ConnectionIO ~> Task) {
       override def apply[T](io: ConnectionIO[T]) = ZIO.blocking {
@@ -89,7 +89,7 @@ object Transactor {
 
   private val sync: Sync[Task] = zio.interop.catz.asyncInstance[Any]
 
-  val kleisliInterpreter: KleisliInterpreter[Task] = KleisliInterpreter(sync)
+  val kleisliInterpreter: KleisliInterpreter[Task] = KleisliInterpreter(using sync)
 
   val interpreter: Interpreter[Task] = kleisliInterpreter.ConnectionInterpreter
 

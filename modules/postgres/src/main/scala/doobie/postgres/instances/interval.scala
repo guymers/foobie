@@ -12,5 +12,5 @@ object interval {
   // Interval Type
   // There is no natural mapping to java.time types (https://github.com/tpolecat/doobie/pull/315)
   // so we provide the bare mapping and leave it at that.
-  implicit val PGIntervalType: Meta[PGInterval] = Meta.Advanced.other[PGInterval]("interval")
+  given PGIntervalType: Meta[PGInterval] = Meta.Advanced.other[PGInterval]("interval")
 }

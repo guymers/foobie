@@ -40,20 +40,20 @@ import java.io.Writer
 import scala.concurrent.duration.FiniteDuration
 
 object KleisliInterpreter {
-  def apply[M[_]](implicit M: Sync[M]): KleisliInterpreter[M] = new KleisliInterpreter[M]
+  def apply[M[_]](using Sync[M]): KleisliInterpreter[M] = new KleisliInterpreter[M]
 }
 
 // Family of interpreters into Kleisli arrows for some monad M.
-class KleisliInterpreter[M[_]](implicit val syncM: Sync[M]) { outer =>
+class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
 
   // The 6 interpreters, with definitions below. These can be overridden to customize behavior.
-  lazy val CopyInInterpreter: CopyInOp ~> Kleisli[M, PGCopyIn, *] = new CopyInInterpreter {}
-  lazy val CopyManagerInterpreter: CopyManagerOp ~> Kleisli[M, PGCopyManager, *] = new CopyManagerInterpreter {}
-  lazy val CopyOutInterpreter: CopyOutOp ~> Kleisli[M, PGCopyOut, *] = new CopyOutInterpreter {}
-  lazy val LargeObjectInterpreter: LargeObjectOp ~> Kleisli[M, LargeObject, *] = new LargeObjectInterpreter {}
-  lazy val LargeObjectManagerInterpreter: LargeObjectManagerOp ~> Kleisli[M, LargeObjectManager, *] =
+  lazy val CopyInInterpreter: CopyInOp ~> ([A] =>> Kleisli[M, PGCopyIn, A]) = new CopyInInterpreter {}
+  lazy val CopyManagerInterpreter: CopyManagerOp ~> ([A] =>> Kleisli[M, PGCopyManager, A]) = new CopyManagerInterpreter {}
+  lazy val CopyOutInterpreter: CopyOutOp ~> ([A] =>> Kleisli[M, PGCopyOut, A]) = new CopyOutInterpreter {}
+  lazy val LargeObjectInterpreter: LargeObjectOp ~> ([A] =>> Kleisli[M, LargeObject, A]) = new LargeObjectInterpreter {}
+  lazy val LargeObjectManagerInterpreter: LargeObjectManagerOp ~> ([A] =>> Kleisli[M, LargeObjectManager, A]) =
     new LargeObjectManagerInterpreter {}
-  lazy val PGConnectionInterpreter: PGConnectionOp ~> Kleisli[M, PGConnection, *] = new PGConnectionInterpreter {}
+  lazy val PGConnectionInterpreter: PGConnectionOp ~> ([A] =>> Kleisli[M, PGConnection, A]) = new PGConnectionInterpreter {}
 
   // Some methods are common to all interpreters and can be overridden to change behavior globally.
   def primitive[J, A](f: J => A): Kleisli[M, J, A] = Kleisli { a =>
@@ -74,28 +74,28 @@ class KleisliInterpreter[M[_]](implicit val syncM: Sync[M]) { outer =>
   def canceled[J]: Kleisli[M, J, Unit] = Kleisli(_ => syncM.canceled)
 
   // for operations using free structures we call the interpreter recursively
-  def handleErrorWith[G[_], J, A](interpreter: G ~> Kleisli[M, J, *])(fa: Free[G, A])(f: Throwable => Free[
+  def handleErrorWith[G[_], J, A](interpreter: G ~> ([A] =>> Kleisli[M, J, A]))(fa: Free[G, A])(f: Throwable => Free[
     G,
     A,
   ]): Kleisli[M, J, A] = Kleisli { j =>
     syncM.handleErrorWith(fa.foldMap(interpreter).run(j))(f.andThen(_.foldMap(interpreter).run(j)))
   }
-  def forceR[G[_], J, A, B](interpreter: G ~> Kleisli[M, J, *])(fa: Free[G, A])(fb: Free[G, B]): Kleisli[M, J, B] =
+  def forceR[G[_], J, A, B](interpreter: G ~> ([A] =>> Kleisli[M, J, A]))(fa: Free[G, A])(fb: Free[G, B]): Kleisli[M, J, B] =
     Kleisli { j =>
       syncM.forceR(fa.foldMap(interpreter).run(j))(fb.foldMap(interpreter).run(j))
     }
   def uncancelable[G[_], J, A](
-    interpreter: G ~> Kleisli[M, J, *],
-    capture: Poll[M] => Poll[Free[G, *]],
-  )(body: Poll[Free[G, *]] => Free[G, A]): Kleisli[M, J, A] = Kleisli { j =>
+    interpreter: G ~> ([A] =>> Kleisli[M, J, A]),
+    capture: Poll[M] => Poll[[A] =>> Free[G, A]],
+  )(body: Poll[[A] =>> Free[G, A]] => Free[G, A]): Kleisli[M, J, A] = Kleisli { j =>
     syncM.uncancelable(body.compose(capture).andThen(_.foldMap(interpreter).run(j)))
   }
   @SuppressWarnings(Array("org.wartremover.warts.AsInstanceOf"))
-  def poll[G[_], J, A](interpreter: G ~> Kleisli[M, J, *])(mpoll: Any, fa: Free[G, A]): Kleisli[M, J, A] =
+  def poll[G[_], J, A](interpreter: G ~> ([A] =>> Kleisli[M, J, A]))(mpoll: Any, fa: Free[G, A]): Kleisli[M, J, A] =
     Kleisli { j =>
       mpoll.asInstanceOf[Poll[M]].apply(fa.foldMap(interpreter).run(j))
     }
-  def onCancel[G[_], J, A](interpreter: G ~> Kleisli[M, J, *])(fa: Free[G, A], fin: Free[G, Unit]): Kleisli[M, J, A] =
+  def onCancel[G[_], J, A](interpreter: G ~> ([A] =>> Kleisli[M, J, A]))(fa: Free[G, A], fin: Free[G, Unit]): Kleisli[M, J, A] =
     Kleisli { j =>
       syncM.onCancel(fa.foldMap(interpreter).run(j), fin.foldMap(interpreter).run(j))
     }
@@ -109,7 +109,7 @@ class KleisliInterpreter[M[_]](implicit val syncM: Sync[M]) { outer =>
   }
 
   // Interpreters
-  trait CopyInInterpreter extends CopyInOp.Visitor[Kleisli[M, PGCopyIn, *]] {
+  trait CopyInInterpreter extends CopyInOp.Visitor[[A] =>> Kleisli[M, PGCopyIn, A]] {
 
     // common operations delegate to outer interpreter
     override def raw[A](f: PGCopyIn => A): Kleisli[M, PGCopyIn, A] = outer.raw(f)
@@ -145,7 +145,7 @@ class KleisliInterpreter[M[_]](implicit val syncM: Sync[M]) { outer =>
 
   }
 
-  trait CopyManagerInterpreter extends CopyManagerOp.Visitor[Kleisli[M, PGCopyManager, *]] {
+  trait CopyManagerInterpreter extends CopyManagerOp.Visitor[[A] =>> Kleisli[M, PGCopyManager, A]] {
 
     // common operations delegate to outer interpreter
     override def raw[A](f: PGCopyManager => A): Kleisli[M, PGCopyManager, A] = outer.raw(f)
@@ -182,7 +182,7 @@ class KleisliInterpreter[M[_]](implicit val syncM: Sync[M]) { outer =>
 
   }
 
-  trait CopyOutInterpreter extends CopyOutOp.Visitor[Kleisli[M, PGCopyOut, *]] {
+  trait CopyOutInterpreter extends CopyOutOp.Visitor[[A] =>> Kleisli[M, PGCopyOut, A]] {
 
     // common operations delegate to outer interpreter
     override def raw[A](f: PGCopyOut => A): Kleisli[M, PGCopyOut, A] = outer.raw(f)
@@ -216,7 +216,7 @@ class KleisliInterpreter[M[_]](implicit val syncM: Sync[M]) { outer =>
 
   }
 
-  trait LargeObjectInterpreter extends LargeObjectOp.Visitor[Kleisli[M, LargeObject, *]] {
+  trait LargeObjectInterpreter extends LargeObjectOp.Visitor[[A] =>> Kleisli[M, LargeObject, A]] {
 
     // common operations delegate to outer interpreter
     override def raw[A](f: LargeObject => A): Kleisli[M, LargeObject, A] = outer.raw(f)
@@ -263,7 +263,7 @@ class KleisliInterpreter[M[_]](implicit val syncM: Sync[M]) { outer =>
 
   }
 
-  trait LargeObjectManagerInterpreter extends LargeObjectManagerOp.Visitor[Kleisli[M, LargeObjectManager, *]] {
+  trait LargeObjectManagerInterpreter extends LargeObjectManagerOp.Visitor[[A] =>> Kleisli[M, LargeObjectManager, A]] {
 
     // common operations delegate to outer interpreter
     override def raw[A](f: LargeObjectManager => A): Kleisli[M, LargeObjectManager, A] = outer.raw(f)
@@ -307,7 +307,7 @@ class KleisliInterpreter[M[_]](implicit val syncM: Sync[M]) { outer =>
 
   }
 
-  trait PGConnectionInterpreter extends PGConnectionOp.Visitor[Kleisli[M, PGConnection, *]] {
+  trait PGConnectionInterpreter extends PGConnectionOp.Visitor[[A] =>> Kleisli[M, PGConnection, A]] {
 
     // common operations delegate to outer interpreter
     override def raw[A](f: PGConnection => A): Kleisli[M, PGConnection, A] = outer.raw(f)

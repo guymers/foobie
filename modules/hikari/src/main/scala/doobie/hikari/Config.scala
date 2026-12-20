@@ -23,7 +23,7 @@ import scala.concurrent.duration.Duration
  * `doobie.hikari.HikariTransactor`. See the method
  * `HikariTransactor.fromConfigAutoEc`
  */
-final case class Config(
+case class Config(
   jdbcUrl: String,
   catalog: Option[String] = None,
   connectionTimeout: Duration = Duration(30, TimeUnit.SECONDS),
@@ -62,7 +62,7 @@ object Config {
     metricsTrackerFactory: Option[MetricsTrackerFactory] = None,
     scheduledExecutor: Option[ScheduledExecutorService] = None,
     threadFactory: Option[ThreadFactory] = None,
-  )(implicit F: Sync[F]): F[HikariConfig] =
+  )(using F: Sync[F]): F[HikariConfig] =
     F.delay {
       val c = new HikariConfig()
 

@@ -29,7 +29,7 @@ object io {
    * mostly intended for library authors who wish to integrate vendor- specific
    * behavior that relies on JDK IO.
    */
-  class IOActions[M[_]](implicit M: Sync[M]) {
+  class IOActions[M[_]](using M: Sync[M]) {
 
     private def delay[A](a: => A): M[A] = M.delay(a)
 

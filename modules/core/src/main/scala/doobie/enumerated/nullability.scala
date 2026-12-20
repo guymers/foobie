@@ -52,7 +52,7 @@ object Nullability {
       case ColumnNullable.NullableUnknown => NullableUnknown
     }
 
-  implicit val EqNullability: Eq[Nullability] =
+  given EqNullability: Eq[Nullability] =
     Eq.fromUniversalEquals
 
 }

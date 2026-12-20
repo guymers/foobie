@@ -140,7 +140,7 @@ object PostgreSQLIntegrationSpec extends ZIOSpecDefault {
   )
   object Results {
 
-    implicit val monoid: Monoid[Results] = new Monoid[Results] {
+    given monoid: Monoid[Results] = new Monoid[Results] {
       override val empty = Results(success = 0, failure = 0, error = 0)
       override def combine(x: Results, y: Results) = Results(
         success = x.success + y.success,

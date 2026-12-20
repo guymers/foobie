@@ -29,7 +29,7 @@ object copyout { module =>
   object CopyOutOp {
 
     // Given a PGCopyOut we can embed a CopyOutIO program in any algebra that understands embedding.
-    implicit val CopyOutOpEmbeddable: Embeddable[CopyOutOp, PGCopyOut] =
+    given CopyOutOpEmbeddable: Embeddable[CopyOutOp, PGCopyOut] =
       new Embeddable[CopyOutOp, PGCopyOut] {
         def embed[A](j: PGCopyOut, fa: FF[CopyOutOp, A]) = Embedded.CopyOut(j, fa)
       }
@@ -67,16 +67,16 @@ object copyout { module =>
     }
 
     // Common operations for all algebras.
-    final case class Raw[A](f: PGCopyOut => A) extends CopyOutOp[A] {
+    case class Raw[A](f: PGCopyOut => A) extends CopyOutOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raw(f)
     }
-    final case class Embed[A](e: Embedded[A]) extends CopyOutOp[A] {
+    case class Embed[A](e: Embedded[A]) extends CopyOutOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.embed(e)
     }
-    final case class RaiseError[A](e: Throwable) extends CopyOutOp[A] {
+    case class RaiseError[A](e: Throwable) extends CopyOutOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raiseError(e)
     }
-    final case class HandleErrorWith[A](fa: CopyOutIO[A], f: Throwable => CopyOutIO[A]) extends CopyOutOp[A] {
+    case class HandleErrorWith[A](fa: CopyOutIO[A], f: Throwable => CopyOutIO[A]) extends CopyOutOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.handleErrorWith(fa)(f)
     }
     case object Monotonic extends CopyOutOp[FiniteDuration] {
@@ -85,22 +85,22 @@ object copyout { module =>
     case object Realtime extends CopyOutOp[FiniteDuration] {
       def visit[F[_]](v: Visitor[F]) = v.realTime
     }
-    final case class Suspend[A](hint: Sync.Type, thunk: () => A) extends CopyOutOp[A] {
+    case class Suspend[A](hint: Sync.Type, thunk: () => A) extends CopyOutOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.suspend(hint)(thunk())
     }
-    final case class ForceR[A, B](fa: CopyOutIO[A], fb: CopyOutIO[B]) extends CopyOutOp[B] {
+    case class ForceR[A, B](fa: CopyOutIO[A], fb: CopyOutIO[B]) extends CopyOutOp[B] {
       def visit[F[_]](v: Visitor[F]) = v.forceR(fa)(fb)
     }
-    final case class Uncancelable[A](body: Poll[CopyOutIO] => CopyOutIO[A]) extends CopyOutOp[A] {
+    case class Uncancelable[A](body: Poll[CopyOutIO] => CopyOutIO[A]) extends CopyOutOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.uncancelable(body)
     }
-    final case class Poll1[A](poll: Any, fa: CopyOutIO[A]) extends CopyOutOp[A] {
+    case class Poll1[A](poll: Any, fa: CopyOutIO[A]) extends CopyOutOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.poll(poll, fa)
     }
     case object Canceled extends CopyOutOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.canceled
     }
-    final case class OnCancel[A](fa: CopyOutIO[A], fin: CopyOutIO[Unit]) extends CopyOutOp[A] {
+    case class OnCancel[A](fa: CopyOutIO[A], fin: CopyOutIO[Unit]) extends CopyOutOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.onCancel(fa, fin)
     }
 
@@ -111,7 +111,7 @@ object copyout { module =>
     case object GetFieldCount extends CopyOutOp[Int] {
       def visit[F[_]](v: Visitor[F]) = v.getFieldCount
     }
-    final case class GetFieldFormat(a: Int) extends CopyOutOp[Int] {
+    case class GetFieldFormat(a: Int) extends CopyOutOp[Int] {
       def visit[F[_]](v: Visitor[F]) = v.getFieldFormat(a)
     }
     case object GetFormat extends CopyOutOp[Int] {
@@ -126,7 +126,7 @@ object copyout { module =>
     case object ReadFromCopy extends CopyOutOp[Array[Byte]] {
       def visit[F[_]](v: Visitor[F]) = v.readFromCopy
     }
-    final case class ReadFromCopy1(a: Boolean) extends CopyOutOp[Array[Byte]] {
+    case class ReadFromCopy1(a: Boolean) extends CopyOutOp[Array[Byte]] {
       def visit[F[_]](v: Visitor[F]) = v.readFromCopy(a)
     }
 
@@ -137,7 +137,7 @@ object copyout { module =>
   val unit: CopyOutIO[Unit] = FF.pure[CopyOutOp, Unit](())
   def pure[A](a: A): CopyOutIO[A] = FF.pure[CopyOutOp, A](a)
   def raw[A](f: PGCopyOut => A): CopyOutIO[A] = FF.liftF(Raw(f))
-  def embed[F[_], J, A](j: J, fa: FF[F, A])(implicit ev: Embeddable[F, J]): FF[CopyOutOp, A] =
+  def embed[F[_], J, A](j: J, fa: FF[F, A])(using ev: Embeddable[F, J]): FF[CopyOutOp, A] =
     FF.liftF(Embed(ev.embed(j, fa)))
   def raiseError[A](err: Throwable): CopyOutIO[A] = FF.liftF[CopyOutOp, A](RaiseError(err))
   def handleErrorWith[A](fa: CopyOutIO[A])(f: Throwable => CopyOutIO[A]): CopyOutIO[A] =
@@ -167,7 +167,7 @@ object copyout { module =>
   private val monad = FF.catsFreeMonadForFree[CopyOutOp]
 
   // Typeclass instances for CopyOutIO
-  implicit val SyncCopyOutIO: Sync[CopyOutIO] =
+  given SyncCopyOutIO: Sync[CopyOutIO] =
     new Sync[CopyOutIO] {
       override val rootCancelScope = CancelScope.Cancelable
       override def pure[A](x: A): CopyOutIO[A] = monad.pure(x)
@@ -186,7 +186,7 @@ object copyout { module =>
       override def onCancel[A](fa: CopyOutIO[A], fin: CopyOutIO[Unit]): CopyOutIO[A] = module.onCancel(fa, fin)
     }
 
-  implicit def MonoidCopyOutIO[A](implicit M: Monoid[A]): Monoid[CopyOutIO[A]] =
+  given MonoidCopyOutIO[A](using M: Monoid[A]): Monoid[CopyOutIO[A]] =
     new Monoid[CopyOutIO[A]] {
       override val empty = monad.pure(M.empty)
       override def combine(x: CopyOutIO[A], y: CopyOutIO[A]) =

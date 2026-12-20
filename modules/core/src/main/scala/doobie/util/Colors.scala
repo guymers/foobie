@@ -31,6 +31,8 @@ trait Colors {
 
 object Colors {
 
+  given default: Colors = Ansi
+
   object Ansi extends Colors {
     val BLACK = "\u001b[30m"
     val RED = "\u001b[31m"

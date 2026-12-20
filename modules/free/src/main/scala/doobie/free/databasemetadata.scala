@@ -32,7 +32,7 @@ object databasemetadata { module =>
   object DatabaseMetaDataOp {
 
     // Given a DatabaseMetaData we can embed a DatabaseMetaDataIO program in any algebra that understands embedding.
-    implicit val DatabaseMetaDataOpEmbeddable: Embeddable[DatabaseMetaDataOp, DatabaseMetaData] =
+    given DatabaseMetaDataOpEmbeddable: Embeddable[DatabaseMetaDataOp, DatabaseMetaData] =
       new Embeddable[DatabaseMetaDataOp, DatabaseMetaData] {
         def embed[A](j: DatabaseMetaData, fa: FF[DatabaseMetaDataOp, A]) = Embedded.DatabaseMetaData(j, fa)
       }
@@ -241,16 +241,16 @@ object databasemetadata { module =>
     }
 
     // Common operations for all algebras.
-    final case class Raw[A](f: DatabaseMetaData => A) extends DatabaseMetaDataOp[A] {
+    case class Raw[A](f: DatabaseMetaData => A) extends DatabaseMetaDataOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raw(f)
     }
-    final case class Embed[A](e: Embedded[A]) extends DatabaseMetaDataOp[A] {
+    case class Embed[A](e: Embedded[A]) extends DatabaseMetaDataOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.embed(e)
     }
-    final case class RaiseError[A](e: Throwable) extends DatabaseMetaDataOp[A] {
+    case class RaiseError[A](e: Throwable) extends DatabaseMetaDataOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raiseError(e)
     }
-    final case class HandleErrorWith[A](fa: DatabaseMetaDataIO[A], f: Throwable => DatabaseMetaDataIO[A])
+    case class HandleErrorWith[A](fa: DatabaseMetaDataIO[A], f: Throwable => DatabaseMetaDataIO[A])
       extends DatabaseMetaDataOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.handleErrorWith(fa)(f)
     }
@@ -260,23 +260,23 @@ object databasemetadata { module =>
     case object Realtime extends DatabaseMetaDataOp[FiniteDuration] {
       def visit[F[_]](v: Visitor[F]) = v.realTime
     }
-    final case class Suspend[A](hint: Sync.Type, thunk: () => A) extends DatabaseMetaDataOp[A] {
+    case class Suspend[A](hint: Sync.Type, thunk: () => A) extends DatabaseMetaDataOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.suspend(hint)(thunk())
     }
-    final case class ForceR[A, B](fa: DatabaseMetaDataIO[A], fb: DatabaseMetaDataIO[B]) extends DatabaseMetaDataOp[B] {
+    case class ForceR[A, B](fa: DatabaseMetaDataIO[A], fb: DatabaseMetaDataIO[B]) extends DatabaseMetaDataOp[B] {
       def visit[F[_]](v: Visitor[F]) = v.forceR(fa)(fb)
     }
-    final case class Uncancelable[A](body: Poll[DatabaseMetaDataIO] => DatabaseMetaDataIO[A])
+    case class Uncancelable[A](body: Poll[DatabaseMetaDataIO] => DatabaseMetaDataIO[A])
       extends DatabaseMetaDataOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.uncancelable(body)
     }
-    final case class Poll1[A](poll: Any, fa: DatabaseMetaDataIO[A]) extends DatabaseMetaDataOp[A] {
+    case class Poll1[A](poll: Any, fa: DatabaseMetaDataIO[A]) extends DatabaseMetaDataOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.poll(poll, fa)
     }
     case object Canceled extends DatabaseMetaDataOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.canceled
     }
-    final case class OnCancel[A](fa: DatabaseMetaDataIO[A], fin: DatabaseMetaDataIO[Unit]) extends DatabaseMetaDataOp[A] {
+    case class OnCancel[A](fa: DatabaseMetaDataIO[A], fin: DatabaseMetaDataIO[Unit]) extends DatabaseMetaDataOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.onCancel(fa, fin)
     }
 
@@ -296,7 +296,7 @@ object databasemetadata { module =>
     case object DataDefinitionIgnoredInTransactions extends DatabaseMetaDataOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.dataDefinitionIgnoredInTransactions
     }
-    final case class DeletesAreDetected(a: Int) extends DatabaseMetaDataOp[Boolean] {
+    case class DeletesAreDetected(a: Int) extends DatabaseMetaDataOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.deletesAreDetected(a)
     }
     case object DoesMaxRowSizeIncludeBlobs extends DatabaseMetaDataOp[Boolean] {
@@ -305,10 +305,10 @@ object databasemetadata { module =>
     case object GeneratedKeyAlwaysReturned extends DatabaseMetaDataOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.generatedKeyAlwaysReturned
     }
-    final case class GetAttributes(a: String, b: String, c: String, d: String) extends DatabaseMetaDataOp[ResultSet] {
+    case class GetAttributes(a: String, b: String, c: String, d: String) extends DatabaseMetaDataOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.getAttributes(a, b, c, d)
     }
-    final case class GetBestRowIdentifier(a: String, b: String, c: String, d: Int, e: Boolean)
+    case class GetBestRowIdentifier(a: String, b: String, c: String, d: Int, e: Boolean)
       extends DatabaseMetaDataOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.getBestRowIdentifier(a, b, c, d, e)
     }
@@ -324,17 +324,17 @@ object databasemetadata { module =>
     case object GetClientInfoProperties extends DatabaseMetaDataOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.getClientInfoProperties
     }
-    final case class GetColumnPrivileges(a: String, b: String, c: String, d: String)
+    case class GetColumnPrivileges(a: String, b: String, c: String, d: String)
       extends DatabaseMetaDataOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.getColumnPrivileges(a, b, c, d)
     }
-    final case class GetColumns(a: String, b: String, c: String, d: String) extends DatabaseMetaDataOp[ResultSet] {
+    case class GetColumns(a: String, b: String, c: String, d: String) extends DatabaseMetaDataOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.getColumns(a, b, c, d)
     }
     case object GetConnection extends DatabaseMetaDataOp[Connection] {
       def visit[F[_]](v: Visitor[F]) = v.getConnection
     }
-    final case class GetCrossReference(a: String, b: String, c: String, d: String, e: String, f: String)
+    case class GetCrossReference(a: String, b: String, c: String, d: String, e: String, f: String)
       extends DatabaseMetaDataOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.getCrossReference(a, b, c, d, e, f)
     }
@@ -365,26 +365,26 @@ object databasemetadata { module =>
     case object GetDriverVersion extends DatabaseMetaDataOp[String] {
       def visit[F[_]](v: Visitor[F]) = v.getDriverVersion
     }
-    final case class GetExportedKeys(a: String, b: String, c: String) extends DatabaseMetaDataOp[ResultSet] {
+    case class GetExportedKeys(a: String, b: String, c: String) extends DatabaseMetaDataOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.getExportedKeys(a, b, c)
     }
     case object GetExtraNameCharacters extends DatabaseMetaDataOp[String] {
       def visit[F[_]](v: Visitor[F]) = v.getExtraNameCharacters
     }
-    final case class GetFunctionColumns(a: String, b: String, c: String, d: String)
+    case class GetFunctionColumns(a: String, b: String, c: String, d: String)
       extends DatabaseMetaDataOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.getFunctionColumns(a, b, c, d)
     }
-    final case class GetFunctions(a: String, b: String, c: String) extends DatabaseMetaDataOp[ResultSet] {
+    case class GetFunctions(a: String, b: String, c: String) extends DatabaseMetaDataOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.getFunctions(a, b, c)
     }
     case object GetIdentifierQuoteString extends DatabaseMetaDataOp[String] {
       def visit[F[_]](v: Visitor[F]) = v.getIdentifierQuoteString
     }
-    final case class GetImportedKeys(a: String, b: String, c: String) extends DatabaseMetaDataOp[ResultSet] {
+    case class GetImportedKeys(a: String, b: String, c: String) extends DatabaseMetaDataOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.getImportedKeys(a, b, c)
     }
-    final case class GetIndexInfo(a: String, b: String, c: String, d: Boolean, e: Boolean)
+    case class GetIndexInfo(a: String, b: String, c: String, d: Boolean, e: Boolean)
       extends DatabaseMetaDataOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.getIndexInfo(a, b, c, d, e)
     }
@@ -460,20 +460,20 @@ object databasemetadata { module =>
     case object GetNumericFunctions extends DatabaseMetaDataOp[String] {
       def visit[F[_]](v: Visitor[F]) = v.getNumericFunctions
     }
-    final case class GetPrimaryKeys(a: String, b: String, c: String) extends DatabaseMetaDataOp[ResultSet] {
+    case class GetPrimaryKeys(a: String, b: String, c: String) extends DatabaseMetaDataOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.getPrimaryKeys(a, b, c)
     }
-    final case class GetProcedureColumns(a: String, b: String, c: String, d: String)
+    case class GetProcedureColumns(a: String, b: String, c: String, d: String)
       extends DatabaseMetaDataOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.getProcedureColumns(a, b, c, d)
     }
     case object GetProcedureTerm extends DatabaseMetaDataOp[String] {
       def visit[F[_]](v: Visitor[F]) = v.getProcedureTerm
     }
-    final case class GetProcedures(a: String, b: String, c: String) extends DatabaseMetaDataOp[ResultSet] {
+    case class GetProcedures(a: String, b: String, c: String) extends DatabaseMetaDataOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.getProcedures(a, b, c)
     }
-    final case class GetPseudoColumns(a: String, b: String, c: String, d: String)
+    case class GetPseudoColumns(a: String, b: String, c: String, d: String)
       extends DatabaseMetaDataOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.getPseudoColumns(a, b, c, d)
     }
@@ -495,7 +495,7 @@ object databasemetadata { module =>
     case object GetSchemas extends DatabaseMetaDataOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.getSchemas
     }
-    final case class GetSchemas1(a: String, b: String) extends DatabaseMetaDataOp[ResultSet] {
+    case class GetSchemas1(a: String, b: String) extends DatabaseMetaDataOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.getSchemas(a, b)
     }
     case object GetSearchStringEscape extends DatabaseMetaDataOp[String] {
@@ -504,22 +504,22 @@ object databasemetadata { module =>
     case object GetStringFunctions extends DatabaseMetaDataOp[String] {
       def visit[F[_]](v: Visitor[F]) = v.getStringFunctions
     }
-    final case class GetSuperTables(a: String, b: String, c: String) extends DatabaseMetaDataOp[ResultSet] {
+    case class GetSuperTables(a: String, b: String, c: String) extends DatabaseMetaDataOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.getSuperTables(a, b, c)
     }
-    final case class GetSuperTypes(a: String, b: String, c: String) extends DatabaseMetaDataOp[ResultSet] {
+    case class GetSuperTypes(a: String, b: String, c: String) extends DatabaseMetaDataOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.getSuperTypes(a, b, c)
     }
     case object GetSystemFunctions extends DatabaseMetaDataOp[String] {
       def visit[F[_]](v: Visitor[F]) = v.getSystemFunctions
     }
-    final case class GetTablePrivileges(a: String, b: String, c: String) extends DatabaseMetaDataOp[ResultSet] {
+    case class GetTablePrivileges(a: String, b: String, c: String) extends DatabaseMetaDataOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.getTablePrivileges(a, b, c)
     }
     case object GetTableTypes extends DatabaseMetaDataOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.getTableTypes
     }
-    final case class GetTables(a: String, b: String, c: String, d: Array[String])
+    case class GetTables(a: String, b: String, c: String, d: Array[String])
       extends DatabaseMetaDataOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.getTables(a, b, c, d)
     }
@@ -529,7 +529,7 @@ object databasemetadata { module =>
     case object GetTypeInfo extends DatabaseMetaDataOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.getTypeInfo
     }
-    final case class GetUDTs(a: String, b: String, c: String, d: Array[Int]) extends DatabaseMetaDataOp[ResultSet] {
+    case class GetUDTs(a: String, b: String, c: String, d: Array[Int]) extends DatabaseMetaDataOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.getUDTs(a, b, c, d)
     }
     case object GetURL extends DatabaseMetaDataOp[String] {
@@ -538,10 +538,10 @@ object databasemetadata { module =>
     case object GetUserName extends DatabaseMetaDataOp[String] {
       def visit[F[_]](v: Visitor[F]) = v.getUserName
     }
-    final case class GetVersionColumns(a: String, b: String, c: String) extends DatabaseMetaDataOp[ResultSet] {
+    case class GetVersionColumns(a: String, b: String, c: String) extends DatabaseMetaDataOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.getVersionColumns(a, b, c)
     }
-    final case class InsertsAreDetected(a: Int) extends DatabaseMetaDataOp[Boolean] {
+    case class InsertsAreDetected(a: Int) extends DatabaseMetaDataOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.insertsAreDetected(a)
     }
     case object IsCatalogAtStart extends DatabaseMetaDataOp[Boolean] {
@@ -550,7 +550,7 @@ object databasemetadata { module =>
     case object IsReadOnly extends DatabaseMetaDataOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.isReadOnly
     }
-    final case class IsWrapperFor(a: Class[?]) extends DatabaseMetaDataOp[Boolean] {
+    case class IsWrapperFor(a: Class[?]) extends DatabaseMetaDataOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.isWrapperFor(a)
     }
     case object LocatorsUpdateCopy extends DatabaseMetaDataOp[Boolean] {
@@ -571,22 +571,22 @@ object databasemetadata { module =>
     case object NullsAreSortedLow extends DatabaseMetaDataOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.nullsAreSortedLow
     }
-    final case class OthersDeletesAreVisible(a: Int) extends DatabaseMetaDataOp[Boolean] {
+    case class OthersDeletesAreVisible(a: Int) extends DatabaseMetaDataOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.othersDeletesAreVisible(a)
     }
-    final case class OthersInsertsAreVisible(a: Int) extends DatabaseMetaDataOp[Boolean] {
+    case class OthersInsertsAreVisible(a: Int) extends DatabaseMetaDataOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.othersInsertsAreVisible(a)
     }
-    final case class OthersUpdatesAreVisible(a: Int) extends DatabaseMetaDataOp[Boolean] {
+    case class OthersUpdatesAreVisible(a: Int) extends DatabaseMetaDataOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.othersUpdatesAreVisible(a)
     }
-    final case class OwnDeletesAreVisible(a: Int) extends DatabaseMetaDataOp[Boolean] {
+    case class OwnDeletesAreVisible(a: Int) extends DatabaseMetaDataOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.ownDeletesAreVisible(a)
     }
-    final case class OwnInsertsAreVisible(a: Int) extends DatabaseMetaDataOp[Boolean] {
+    case class OwnInsertsAreVisible(a: Int) extends DatabaseMetaDataOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.ownInsertsAreVisible(a)
     }
-    final case class OwnUpdatesAreVisible(a: Int) extends DatabaseMetaDataOp[Boolean] {
+    case class OwnUpdatesAreVisible(a: Int) extends DatabaseMetaDataOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.ownUpdatesAreVisible(a)
     }
     case object StoresLowerCaseIdentifiers extends DatabaseMetaDataOp[Boolean] {
@@ -646,7 +646,7 @@ object databasemetadata { module =>
     case object SupportsConvert extends DatabaseMetaDataOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.supportsConvert
     }
-    final case class SupportsConvert1(a: Int, b: Int) extends DatabaseMetaDataOp[Boolean] {
+    case class SupportsConvert1(a: Int, b: Int) extends DatabaseMetaDataOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.supportsConvert(a, b)
     }
     case object SupportsCoreSQLGrammar extends DatabaseMetaDataOp[Boolean] {
@@ -745,13 +745,13 @@ object databasemetadata { module =>
     case object SupportsRefCursors extends DatabaseMetaDataOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.supportsRefCursors
     }
-    final case class SupportsResultSetConcurrency(a: Int, b: Int) extends DatabaseMetaDataOp[Boolean] {
+    case class SupportsResultSetConcurrency(a: Int, b: Int) extends DatabaseMetaDataOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.supportsResultSetConcurrency(a, b)
     }
-    final case class SupportsResultSetHoldability(a: Int) extends DatabaseMetaDataOp[Boolean] {
+    case class SupportsResultSetHoldability(a: Int) extends DatabaseMetaDataOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.supportsResultSetHoldability(a)
     }
-    final case class SupportsResultSetType(a: Int) extends DatabaseMetaDataOp[Boolean] {
+    case class SupportsResultSetType(a: Int) extends DatabaseMetaDataOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.supportsResultSetType(a)
     }
     case object SupportsSavepoints extends DatabaseMetaDataOp[Boolean] {
@@ -802,7 +802,7 @@ object databasemetadata { module =>
     case object SupportsTableCorrelationNames extends DatabaseMetaDataOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.supportsTableCorrelationNames
     }
-    final case class SupportsTransactionIsolationLevel(a: Int) extends DatabaseMetaDataOp[Boolean] {
+    case class SupportsTransactionIsolationLevel(a: Int) extends DatabaseMetaDataOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.supportsTransactionIsolationLevel(a)
     }
     case object SupportsTransactions extends DatabaseMetaDataOp[Boolean] {
@@ -814,10 +814,10 @@ object databasemetadata { module =>
     case object SupportsUnionAll extends DatabaseMetaDataOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.supportsUnionAll
     }
-    final case class Unwrap[T](a: Class[T]) extends DatabaseMetaDataOp[T] {
+    case class Unwrap[T](a: Class[T]) extends DatabaseMetaDataOp[T] {
       def visit[F[_]](v: Visitor[F]) = v.unwrap(a)
     }
-    final case class UpdatesAreDetected(a: Int) extends DatabaseMetaDataOp[Boolean] {
+    case class UpdatesAreDetected(a: Int) extends DatabaseMetaDataOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.updatesAreDetected(a)
     }
     case object UsesLocalFilePerTable extends DatabaseMetaDataOp[Boolean] {
@@ -834,7 +834,7 @@ object databasemetadata { module =>
   val unit: DatabaseMetaDataIO[Unit] = FF.pure[DatabaseMetaDataOp, Unit](())
   def pure[A](a: A): DatabaseMetaDataIO[A] = FF.pure[DatabaseMetaDataOp, A](a)
   def raw[A](f: DatabaseMetaData => A): DatabaseMetaDataIO[A] = FF.liftF(Raw(f))
-  def embed[F[_], J, A](j: J, fa: FF[F, A])(implicit ev: Embeddable[F, J]): FF[DatabaseMetaDataOp, A] =
+  def embed[F[_], J, A](j: J, fa: FF[F, A])(using ev: Embeddable[F, J]): FF[DatabaseMetaDataOp, A] =
     FF.liftF(Embed(ev.embed(j, fa)))
   def raiseError[A](err: Throwable): DatabaseMetaDataIO[A] = FF.liftF[DatabaseMetaDataOp, A](RaiseError(err))
   def handleErrorWith[A](fa: DatabaseMetaDataIO[A])(f: Throwable => DatabaseMetaDataIO[A]): DatabaseMetaDataIO[A] =
@@ -1062,7 +1062,7 @@ object databasemetadata { module =>
   private val monad = FF.catsFreeMonadForFree[DatabaseMetaDataOp]
 
   // Typeclass instances for DatabaseMetaDataIO
-  implicit val SyncDatabaseMetaDataIO: Sync[DatabaseMetaDataIO] =
+  given SyncDatabaseMetaDataIO: Sync[DatabaseMetaDataIO] =
     new Sync[DatabaseMetaDataIO] {
       override val rootCancelScope = CancelScope.Cancelable
       override def pure[A](x: A): DatabaseMetaDataIO[A] = monad.pure(x)
@@ -1087,7 +1087,7 @@ object databasemetadata { module =>
         module.onCancel(fa, fin)
     }
 
-  implicit def MonoidDatabaseMetaDataIO[A](implicit M: Monoid[A]): Monoid[DatabaseMetaDataIO[A]] =
+  given MonoidDatabaseMetaDataIO[A](using M: Monoid[A]): Monoid[DatabaseMetaDataIO[A]] =
     new Monoid[DatabaseMetaDataIO[A]] {
       override val empty = monad.pure(M.empty)
       override def combine(x: DatabaseMetaDataIO[A], y: DatabaseMetaDataIO[A]) =

@@ -14,8 +14,8 @@ import scala.concurrent.ExecutionContext
 object ExecutionContexts {
 
   /** Resource yielding an `ExecutionContext` backed by a fixed-size pool. */
-  def fixedThreadPool[F[_]](size: Int)(
-    implicit sf: Sync[F],
+  def fixedThreadPool[F[_]](size: Int)(using
+    sf: Sync[F],
   ): Resource[F, ExecutionContext] = {
     val alloc = sf.delay(Executors.newFixedThreadPool(size))
     val free = (es: ExecutorService) => sf.delay(es.shutdown())
@@ -25,8 +25,8 @@ object ExecutionContexts {
   /**
    * Resource yielding an `ExecutionContext` backed by an unbounded thread pool.
    */
-  def cachedThreadPool[F[_]](
-    implicit sf: Sync[F],
+  def cachedThreadPool[F[_]](using
+    sf: Sync[F],
   ): Resource[F, ExecutionContext] = {
     val alloc = sf.delay(Executors.newCachedThreadPool)
     val free = (es: ExecutorService) => sf.delay(es.shutdown())

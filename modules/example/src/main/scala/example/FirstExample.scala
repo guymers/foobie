@@ -26,17 +26,11 @@ import fs2.Stream
 object FirstExample extends IOApp.Simple {
 
   // Our data model
-  final case class Supplier(id: Int, name: String, street: String, city: String, state: String, zip: String)
-  object Supplier {
-    implicit val read: Read[Supplier] = Read.derived
-    implicit val write: Write[Supplier] = Write.derived
-  }
-  final case class Coffee(name: String, supId: Int, price: Double, sales: Int, total: Int)
+  case class Supplier(id: Int, name: String, street: String, city: String, state: String, zip: String)
+    derives Read, Write
+  case class Coffee(name: String, supId: Int, price: Double, sales: Int, total: Int) derives Read, Write
   object Coffee {
-    implicit val show: Show[Coffee] = Show.fromToString
-
-    implicit val read: Read[Coffee] = Read.derived
-    implicit val write: Write[Coffee] = Write.derived
+    given Show[Coffee] = Show.fromToString
   }
 
   // Some suppliers

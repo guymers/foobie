@@ -6,5 +6,5 @@ import scala.util.NotGiven
 @implicitNotFound("${A} must not be a subtype of ${B}")
 trait <:!<[A, B] extends Serializable
 object <:!< {
-  implicit def nsub[A, B](implicit ev: NotGiven[A <:< B]): A <:!< B = new <:!<[A, B] {}
+  given nsub[A, B](using NotGiven[A <:< B]): (A <:!< B) = new <:!<[A, B] {}
 }

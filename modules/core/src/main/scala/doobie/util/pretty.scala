@@ -12,7 +12,7 @@ import scala.annotation.tailrec
 object pretty {
 
   /** A block of text that can be aligned with other blocks. */
-  final case class Block(lines: List[String]) {
+  case class Block(lines: List[String]) {
 
     lazy val width = lines.foldLeft(0)((n, s) => n max s.length)
     lazy val height = lines.length
@@ -57,7 +57,7 @@ object pretty {
     def fromLines(s: String) = Block(s.linesIterator.toList)
     def fromErrorMsgLines(e: Throwable) = Block(Option(e.getMessage).toList.flatMap(_.linesIterator.toList))
 
-    implicit val BlockMonoid: Monoid[Block] = new Monoid[Block] {
+    given BlockMonoid: Monoid[Block] = new Monoid[Block] {
       def empty = Block.empty
       def combine(a: Block, b: Block) = a.above(b)
     }

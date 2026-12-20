@@ -25,7 +25,7 @@ object update {
   val DefaultChunkSize = query.DefaultChunkSize
 
   trait UpdateManyReturningGeneratedKeysPartiallyApplied[A, K] {
-    def apply[F[_]](as: F[A])(implicit F: Foldable[F], K: Read[K], B: Factory[K, F[K]]): ConnectionIO[F[K]]
+    def apply[F[_]](as: F[A])(using Foldable[F], Read[K], Factory[K, F[K]]): ConnectionIO[F[K]]
   }
 
   /**
@@ -33,9 +33,9 @@ object update {
    * without passing the F[_] type argument explicitly.
    */
   trait UpdateManyWithGeneratedKeysPartiallyApplied[A, K] {
-    def apply[F[_]](as: F[A])(implicit F: Foldable[F], K: Read[K]): Stream[ConnectionIO, K] =
+    def apply[F[_]](as: F[A])(using Foldable[F], Read[K]): Stream[ConnectionIO, K] =
       withChunkSize(as, DefaultChunkSize)
-    def withChunkSize[F[_]](as: F[A], chunkSize: Int)(implicit F: Foldable[F], K: Read[K]): Stream[ConnectionIO, K]
+    def withChunkSize[F[_]](as: F[A], chunkSize: Int)(using Foldable[F], Read[K]): Stream[ConnectionIO, K]
   }
 
   /**
@@ -45,7 +45,7 @@ object update {
   trait Update[A] { u =>
 
     // Contravariant coyoneda trick for A
-    protected implicit val write: Write[A]
+    protected given write: Write[A]
 
     /**
      * The SQL string.
@@ -118,7 +118,7 @@ object update {
      */
     def updateManyReturningGeneratedKeys[K](columns: String*): UpdateManyReturningGeneratedKeysPartiallyApplied[A, K] =
       new UpdateManyReturningGeneratedKeysPartiallyApplied[A, K] {
-        override def apply[F[_]](fa: F[A])(implicit F: Foldable[F], K: Read[K], B: Factory[K, F[K]]) =
+        override def apply[F[_]](fa: F[A])(using Foldable[F], Read[K], Factory[K, F[K]]) =
           HC.updateManyReturningGeneratedKeys(columns.toList)(sql, fa)
       }
 
@@ -131,7 +131,7 @@ object update {
      */
     def updateManyWithGeneratedKeys[K](columns: String*): UpdateManyWithGeneratedKeysPartiallyApplied[A, K] =
       new UpdateManyWithGeneratedKeysPartiallyApplied[A, K] {
-        override def withChunkSize[F[_]](as: F[A], chunkSize: Int)(implicit F: Foldable[F], K: Read[K]) =
+        override def withChunkSize[F[_]](as: F[A], chunkSize: Int)(using Foldable[F], Read[K]) =
           HC.updateManyWithGeneratedKeys(columns.toList)(sql, FPS.unit, as, chunkSize)
       }
 
@@ -170,7 +170,7 @@ object update {
      * @group Transformations
      */
     def contramap[C](f: C => A): Update[C] = new Update[C] {
-      val write = u.write.contramap(f)
+      given write: Write[C] = u.write.contramap(f)
       val sql = u.sql
       val pos = u.pos
     }
@@ -204,8 +204,8 @@ object update {
      * @group Constructors
      */
     @SuppressWarnings(Array("org.wartremover.warts.DefaultArguments"))
-    def apply[A](sql0: String, pos0: Option[Pos] = None)(implicit W: Write[A]): Update[A] = new Update[A] {
-      val write = W
+    def apply[A](sql0: String, pos0: Option[Pos] = None)(using W: Write[A]): Update[A] = new Update[A] {
+      given write: Write[A] = W
       val sql = sql0
       val pos = pos0
     }
@@ -214,7 +214,7 @@ object update {
      * Update is a contravariant functor.
      * @group Typeclass Instances
      */
-    implicit val updateContravariant: Contravariant[Update] = new Contravariant[Update] {
+    given updateContravariant: Contravariant[Update] = new Contravariant[Update] {
       override def contramap[A, B](fa: Update[A])(f: B => A) = fa.contramap(f)
     }
 

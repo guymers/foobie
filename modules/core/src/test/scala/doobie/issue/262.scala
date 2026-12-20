@@ -30,7 +30,7 @@ object `262` extends H2DatabaseSpec {
         transactor <- ZIO.service[Transactor[Task]]
         xa = Transactor.interpret.set(transactor, Interp.ConnectionInterpreter)
         prog = HC.prepareStatement("select 1")(HPS.getColumnJdbcMeta)
-        result <- xa.trans(instance)(prog)
+        result <- xa.trans(using instance)(prog)
       } yield {
         assertTrue(result == Nil)
       }

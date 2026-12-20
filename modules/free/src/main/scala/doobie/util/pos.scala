@@ -6,11 +6,14 @@ package doobie.util
 
 import cats.syntax.show.*
 
+import scala.quoted.Expr
+import scala.quoted.Quotes
+
 /** Module for source positions. */
 object pos {
 
   /** A source position. */
-  final case class Pos(path: String, line: Int) {
+  case class Pos(path: String, line: Int) {
 
     def file: String =
       path.lastIndexOf(java.io.File.separatorChar.toString) match {
@@ -23,6 +26,17 @@ object pos {
 
   }
 
-  object Pos extends PosPlatform
+  object Pos {
+
+    inline given instance: Pos = ${ originImpl }
+
+    def originImpl(using ctx: Quotes): Expr[Pos] = {
+      val rootPosition = ctx.reflect.Position.ofMacroExpansion
+      val file = Expr(rootPosition.sourceFile.path)
+      val line = Expr(rootPosition.startLine + 1)
+      '{ Pos($file, $line) }
+    }
+
+  }
 
 }

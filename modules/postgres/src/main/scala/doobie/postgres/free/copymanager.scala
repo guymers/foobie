@@ -37,7 +37,7 @@ object copymanager { module =>
   object CopyManagerOp {
 
     // Given a PGCopyManager we can embed a CopyManagerIO program in any algebra that understands embedding.
-    implicit val CopyManagerOpEmbeddable: Embeddable[CopyManagerOp, PGCopyManager] =
+    given CopyManagerOpEmbeddable: Embeddable[CopyManagerOp, PGCopyManager] =
       new Embeddable[CopyManagerOp, PGCopyManager] {
         def embed[A](j: PGCopyManager, fa: FF[CopyManagerOp, A]) = Embedded.CopyManager(j, fa)
       }
@@ -77,16 +77,16 @@ object copymanager { module =>
     }
 
     // Common operations for all algebras.
-    final case class Raw[A](f: PGCopyManager => A) extends CopyManagerOp[A] {
+    case class Raw[A](f: PGCopyManager => A) extends CopyManagerOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raw(f)
     }
-    final case class Embed[A](e: Embedded[A]) extends CopyManagerOp[A] {
+    case class Embed[A](e: Embedded[A]) extends CopyManagerOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.embed(e)
     }
-    final case class RaiseError[A](e: Throwable) extends CopyManagerOp[A] {
+    case class RaiseError[A](e: Throwable) extends CopyManagerOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raiseError(e)
     }
-    final case class HandleErrorWith[A](fa: CopyManagerIO[A], f: Throwable => CopyManagerIO[A]) extends CopyManagerOp[A] {
+    case class HandleErrorWith[A](fa: CopyManagerIO[A], f: Throwable => CopyManagerIO[A]) extends CopyManagerOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.handleErrorWith(fa)(f)
     }
     case object Monotonic extends CopyManagerOp[FiniteDuration] {
@@ -95,54 +95,54 @@ object copymanager { module =>
     case object Realtime extends CopyManagerOp[FiniteDuration] {
       def visit[F[_]](v: Visitor[F]) = v.realTime
     }
-    final case class Suspend[A](hint: Sync.Type, thunk: () => A) extends CopyManagerOp[A] {
+    case class Suspend[A](hint: Sync.Type, thunk: () => A) extends CopyManagerOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.suspend(hint)(thunk())
     }
-    final case class ForceR[A, B](fa: CopyManagerIO[A], fb: CopyManagerIO[B]) extends CopyManagerOp[B] {
+    case class ForceR[A, B](fa: CopyManagerIO[A], fb: CopyManagerIO[B]) extends CopyManagerOp[B] {
       def visit[F[_]](v: Visitor[F]) = v.forceR(fa)(fb)
     }
-    final case class Uncancelable[A](body: Poll[CopyManagerIO] => CopyManagerIO[A]) extends CopyManagerOp[A] {
+    case class Uncancelable[A](body: Poll[CopyManagerIO] => CopyManagerIO[A]) extends CopyManagerOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.uncancelable(body)
     }
-    final case class Poll1[A](poll: Any, fa: CopyManagerIO[A]) extends CopyManagerOp[A] {
+    case class Poll1[A](poll: Any, fa: CopyManagerIO[A]) extends CopyManagerOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.poll(poll, fa)
     }
     case object Canceled extends CopyManagerOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.canceled
     }
-    final case class OnCancel[A](fa: CopyManagerIO[A], fin: CopyManagerIO[Unit]) extends CopyManagerOp[A] {
+    case class OnCancel[A](fa: CopyManagerIO[A], fin: CopyManagerIO[Unit]) extends CopyManagerOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.onCancel(fa, fin)
     }
 
     // PGCopyManager-specific operations.
-    final case class CopyDual(a: String) extends CopyManagerOp[PGCopyDual] {
+    case class CopyDual(a: String) extends CopyManagerOp[PGCopyDual] {
       def visit[F[_]](v: Visitor[F]) = v.copyDual(a)
     }
-    final case class CopyIn(a: String) extends CopyManagerOp[PGCopyIn] {
+    case class CopyIn(a: String) extends CopyManagerOp[PGCopyIn] {
       def visit[F[_]](v: Visitor[F]) = v.copyIn(a)
     }
-    final case class CopyIn1(a: String, b: ByteStreamWriter) extends CopyManagerOp[Long] {
+    case class CopyIn1(a: String, b: ByteStreamWriter) extends CopyManagerOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.copyIn(a, b)
     }
-    final case class CopyIn2(a: String, b: InputStream) extends CopyManagerOp[Long] {
+    case class CopyIn2(a: String, b: InputStream) extends CopyManagerOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.copyIn(a, b)
     }
-    final case class CopyIn3(a: String, b: InputStream, c: Int) extends CopyManagerOp[Long] {
+    case class CopyIn3(a: String, b: InputStream, c: Int) extends CopyManagerOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.copyIn(a, b, c)
     }
-    final case class CopyIn4(a: String, b: Reader) extends CopyManagerOp[Long] {
+    case class CopyIn4(a: String, b: Reader) extends CopyManagerOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.copyIn(a, b)
     }
-    final case class CopyIn5(a: String, b: Reader, c: Int) extends CopyManagerOp[Long] {
+    case class CopyIn5(a: String, b: Reader, c: Int) extends CopyManagerOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.copyIn(a, b, c)
     }
-    final case class CopyOut(a: String) extends CopyManagerOp[PGCopyOut] {
+    case class CopyOut(a: String) extends CopyManagerOp[PGCopyOut] {
       def visit[F[_]](v: Visitor[F]) = v.copyOut(a)
     }
-    final case class CopyOut1(a: String, b: OutputStream) extends CopyManagerOp[Long] {
+    case class CopyOut1(a: String, b: OutputStream) extends CopyManagerOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.copyOut(a, b)
     }
-    final case class CopyOut2(a: String, b: Writer) extends CopyManagerOp[Long] {
+    case class CopyOut2(a: String, b: Writer) extends CopyManagerOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.copyOut(a, b)
     }
 
@@ -153,7 +153,7 @@ object copymanager { module =>
   val unit: CopyManagerIO[Unit] = FF.pure[CopyManagerOp, Unit](())
   def pure[A](a: A): CopyManagerIO[A] = FF.pure[CopyManagerOp, A](a)
   def raw[A](f: PGCopyManager => A): CopyManagerIO[A] = FF.liftF(Raw(f))
-  def embed[F[_], J, A](j: J, fa: FF[F, A])(implicit ev: Embeddable[F, J]): FF[CopyManagerOp, A] =
+  def embed[F[_], J, A](j: J, fa: FF[F, A])(using ev: Embeddable[F, J]): FF[CopyManagerOp, A] =
     FF.liftF(Embed(ev.embed(j, fa)))
   def raiseError[A](err: Throwable): CopyManagerIO[A] = FF.liftF[CopyManagerOp, A](RaiseError(err))
   def handleErrorWith[A](fa: CopyManagerIO[A])(f: Throwable => CopyManagerIO[A]): CopyManagerIO[A] =
@@ -185,7 +185,7 @@ object copymanager { module =>
   private val monad = FF.catsFreeMonadForFree[CopyManagerOp]
 
   // Typeclass instances for CopyManagerIO
-  implicit val SyncCopyManagerIO: Sync[CopyManagerIO] =
+  given SyncCopyManagerIO: Sync[CopyManagerIO] =
     new Sync[CopyManagerIO] {
       override val rootCancelScope = CancelScope.Cancelable
       override def pure[A](x: A): CopyManagerIO[A] = monad.pure(x)
@@ -206,7 +206,7 @@ object copymanager { module =>
         module.onCancel(fa, fin)
     }
 
-  implicit def MonoidCopyManagerIO[A](implicit M: Monoid[A]): Monoid[CopyManagerIO[A]] =
+  given MonoidCopyManagerIO[A](using M: Monoid[A]): Monoid[CopyManagerIO[A]] =
     new Monoid[CopyManagerIO[A]] {
       override val empty = monad.pure(M.empty)
       override def combine(x: CopyManagerIO[A], y: CopyManagerIO[A]) =

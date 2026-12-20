@@ -50,7 +50,7 @@ object OtherSchema extends IOApp.Simple {
   }
 
   @SuppressWarnings(Array("org.wartremover.warts.ToString"))
-  implicit val meta: Meta[ReturnStatus.Value] =
+  given Meta[ReturnStatus.Value] =
     wackyPostgresMapping(""""returns_data"."return_status"""").timap(ReturnStatus.withName)(_.toString)
 
   def run: IO[Unit] = {

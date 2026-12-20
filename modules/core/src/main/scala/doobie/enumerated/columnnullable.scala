@@ -11,7 +11,11 @@ import doobie.util.invariant.*
 import java.sql.ResultSetMetaData.*
 
 /** @group Types */
-sealed abstract class ColumnNullable(val toInt: Int) extends Product with Serializable {
+enum ColumnNullable(val toInt: Int) {
+  case NoNulls extends ColumnNullable(columnNoNulls)
+  case Nullable extends ColumnNullable(columnNullable)
+  case NullableUnknown extends ColumnNullable(columnNullableUnknown)
+
   def toNullability: Nullability =
     Nullability.fromColumnNullable(this)
 }
@@ -19,20 +23,11 @@ sealed abstract class ColumnNullable(val toInt: Int) extends Product with Serial
 /** @group Modules */
 object ColumnNullable {
 
-  /** @group Values */
-  case object NoNulls extends ColumnNullable(columnNoNulls)
-
-  /** @group Values */
-  case object Nullable extends ColumnNullable(columnNullable)
-
-  /** @group Values */
-  case object NullableUnknown extends ColumnNullable(columnNullableUnknown)
-
   def fromInt(n: Int): Option[ColumnNullable] =
     Some(n) collect {
-      case NoNulls.toInt => NoNulls
-      case Nullable.toInt => Nullable
-      case NullableUnknown.toInt => NullableUnknown
+      case `columnNoNulls` => NoNulls
+      case `columnNullable` => Nullable
+      case `columnNullableUnknown` => NullableUnknown
     }
 
   def fromNullability(n: Nullability): ColumnNullable =
@@ -42,10 +37,10 @@ object ColumnNullable {
       case Nullability.NullableUnknown => NullableUnknown
     }
 
-  def fromIntF[F[_]](n: Int)(implicit AE: ApplicativeError[F, Throwable]): F[ColumnNullable] =
+  def fromIntF[F[_]](n: Int)(using ApplicativeError[F, Throwable]): F[ColumnNullable] =
     ApplicativeError.liftFromOption(fromInt(n), InvalidOrdinal[ColumnNullable](n))
 
-  implicit val EqColumnNullable: Eq[ColumnNullable] =
+  given EqColumnNullable: Eq[ColumnNullable] =
     Eq.by(_.toInt)
 
 }

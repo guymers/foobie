@@ -239,14 +239,13 @@ private[zoobie] class ConnectionProxy(connection: Connection, resetTimeoutMillis
 object ConnectionProxy {
   private[zoobie] val directExecutor: Executor = (r: Runnable) => r.run()
 
-  private sealed trait State
-  private object State {
-    case object Open extends State
+  private enum State {
+    case Open
     // the state of the underlying connection is being reset
-    case object Closing extends State
+    case Closing
     // closed and reset, the underlying connection can go back into the pool
-    case object Reusable extends State
+    case Reusable
     // closed without a successful reset, or aborted or discarded
-    case object Unusable extends State
+    case Unusable
   }
 }

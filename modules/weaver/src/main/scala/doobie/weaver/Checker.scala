@@ -34,20 +34,20 @@ import weaver.SourceLocation
  *     Resource.pure(Transactor.fromDriverManager[IO](...))
  *
  *   // Now just mention the queries. Arguments are not used.
- *   test("findByNameAndAge") { implicit transactor => check(MyDaoModule.findByNameAndAge(null, 0)) }
- *   test("allWoozles") { implicit transactor => check(MyDaoModule.allWoozles) }
+ *   test("findByNameAndAge") { transactor => given Transactor[IO] = transactor; check(MyDaoModule.findByNameAndAge(null, 0)) }
+ *   test("allWoozles") { transactor => given Transactor[IO] = transactor; check(MyDaoModule.allWoozles) }
  *
  * }
  * }}}
  */
 trait Checker[M[_]] {
-  def check[A: Analyzable](a: A)(implicit M: Sync[M], pos: SourceLocation, transactor: Transactor[M]): M[Expectations] =
+  def check[A: Analyzable](a: A)(using Sync[M], SourceLocation, Transactor[M]): M[Expectations] =
     checkImpl(Analyzable.unpack(a))
 
-  def checkOutput[A: TypeName](q: Query0[A])(implicit
-    M: Sync[M],
-    pos: SourceLocation,
-    transactor: Transactor[M],
+  def checkOutput[A: TypeName](q: Query0[A])(using
+    Sync[M],
+    SourceLocation,
+    Transactor[M],
   ): M[Expectations] =
     checkImpl(AnalysisArgs(
       s"Query0[${typeName[A]}]",
@@ -56,10 +56,10 @@ trait Checker[M[_]] {
       q.outputAnalysis,
     ))
 
-  def checkOutput[A: TypeName, B: TypeName](q: Query[A, B])(implicit
-    M: Sync[M],
-    pos: SourceLocation,
-    transactor: Transactor[M],
+  def checkOutput[A: TypeName, B: TypeName](q: Query[A, B])(using
+    Sync[M],
+    SourceLocation,
+    Transactor[M],
   ): M[Expectations] =
     checkImpl(AnalysisArgs(
       s"Query[${typeName[A]}, ${typeName[B]}]",
@@ -68,7 +68,7 @@ trait Checker[M[_]] {
       q.outputAnalysis,
     ))
 
-  private def checkImpl(args: AnalysisArgs)(implicit M: Sync[M], pos: SourceLocation, transactor: Transactor[M]) = {
+  private def checkImpl(args: AnalysisArgs)(using M: Sync[M], pos: SourceLocation, transactor: Transactor[M]) = {
     analyze(args).transact(transactor).map { report =>
       if (!report.succeeded)
         failure(formatReport(args, report, Colors.Ansi)

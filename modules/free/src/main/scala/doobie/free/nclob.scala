@@ -34,7 +34,7 @@ object nclob { module =>
   object NClobOp {
 
     // Given a NClob we can embed a NClobIO program in any algebra that understands embedding.
-    implicit val NClobOpEmbeddable: Embeddable[NClobOp, NClob] =
+    given NClobOpEmbeddable: Embeddable[NClobOp, NClob] =
       new Embeddable[NClobOp, NClob] {
         def embed[A](j: NClob, fa: FF[NClobOp, A]) = Embedded.NClob(j, fa)
       }
@@ -77,16 +77,16 @@ object nclob { module =>
     }
 
     // Common operations for all algebras.
-    final case class Raw[A](f: NClob => A) extends NClobOp[A] {
+    case class Raw[A](f: NClob => A) extends NClobOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raw(f)
     }
-    final case class Embed[A](e: Embedded[A]) extends NClobOp[A] {
+    case class Embed[A](e: Embedded[A]) extends NClobOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.embed(e)
     }
-    final case class RaiseError[A](e: Throwable) extends NClobOp[A] {
+    case class RaiseError[A](e: Throwable) extends NClobOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raiseError(e)
     }
-    final case class HandleErrorWith[A](fa: NClobIO[A], f: Throwable => NClobIO[A]) extends NClobOp[A] {
+    case class HandleErrorWith[A](fa: NClobIO[A], f: Throwable => NClobIO[A]) extends NClobOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.handleErrorWith(fa)(f)
     }
     case object Monotonic extends NClobOp[FiniteDuration] {
@@ -95,22 +95,22 @@ object nclob { module =>
     case object Realtime extends NClobOp[FiniteDuration] {
       def visit[F[_]](v: Visitor[F]) = v.realTime
     }
-    final case class Suspend[A](hint: Sync.Type, thunk: () => A) extends NClobOp[A] {
+    case class Suspend[A](hint: Sync.Type, thunk: () => A) extends NClobOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.suspend(hint)(thunk())
     }
-    final case class ForceR[A, B](fa: NClobIO[A], fb: NClobIO[B]) extends NClobOp[B] {
+    case class ForceR[A, B](fa: NClobIO[A], fb: NClobIO[B]) extends NClobOp[B] {
       def visit[F[_]](v: Visitor[F]) = v.forceR(fa)(fb)
     }
-    final case class Uncancelable[A](body: Poll[NClobIO] => NClobIO[A]) extends NClobOp[A] {
+    case class Uncancelable[A](body: Poll[NClobIO] => NClobIO[A]) extends NClobOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.uncancelable(body)
     }
-    final case class Poll1[A](poll: Any, fa: NClobIO[A]) extends NClobOp[A] {
+    case class Poll1[A](poll: Any, fa: NClobIO[A]) extends NClobOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.poll(poll, fa)
     }
     case object Canceled extends NClobOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.canceled
     }
-    final case class OnCancel[A](fa: NClobIO[A], fin: NClobIO[Unit]) extends NClobOp[A] {
+    case class OnCancel[A](fa: NClobIO[A], fin: NClobIO[Unit]) extends NClobOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.onCancel(fa, fin)
     }
 
@@ -124,34 +124,34 @@ object nclob { module =>
     case object GetCharacterStream extends NClobOp[Reader] {
       def visit[F[_]](v: Visitor[F]) = v.getCharacterStream
     }
-    final case class GetCharacterStream1(a: Long, b: Long) extends NClobOp[Reader] {
+    case class GetCharacterStream1(a: Long, b: Long) extends NClobOp[Reader] {
       def visit[F[_]](v: Visitor[F]) = v.getCharacterStream(a, b)
     }
-    final case class GetSubString(a: Long, b: Int) extends NClobOp[String] {
+    case class GetSubString(a: Long, b: Int) extends NClobOp[String] {
       def visit[F[_]](v: Visitor[F]) = v.getSubString(a, b)
     }
     case object Length extends NClobOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.length
     }
-    final case class Position(a: Clob, b: Long) extends NClobOp[Long] {
+    case class Position(a: Clob, b: Long) extends NClobOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.position(a, b)
     }
-    final case class Position1(a: String, b: Long) extends NClobOp[Long] {
+    case class Position1(a: String, b: Long) extends NClobOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.position(a, b)
     }
-    final case class SetAsciiStream(a: Long) extends NClobOp[OutputStream] {
+    case class SetAsciiStream(a: Long) extends NClobOp[OutputStream] {
       def visit[F[_]](v: Visitor[F]) = v.setAsciiStream(a)
     }
-    final case class SetCharacterStream(a: Long) extends NClobOp[Writer] {
+    case class SetCharacterStream(a: Long) extends NClobOp[Writer] {
       def visit[F[_]](v: Visitor[F]) = v.setCharacterStream(a)
     }
-    final case class SetString(a: Long, b: String) extends NClobOp[Int] {
+    case class SetString(a: Long, b: String) extends NClobOp[Int] {
       def visit[F[_]](v: Visitor[F]) = v.setString(a, b)
     }
-    final case class SetString1(a: Long, b: String, c: Int, d: Int) extends NClobOp[Int] {
+    case class SetString1(a: Long, b: String, c: Int, d: Int) extends NClobOp[Int] {
       def visit[F[_]](v: Visitor[F]) = v.setString(a, b, c, d)
     }
-    final case class Truncate(a: Long) extends NClobOp[Unit] {
+    case class Truncate(a: Long) extends NClobOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.truncate(a)
     }
 
@@ -162,7 +162,7 @@ object nclob { module =>
   val unit: NClobIO[Unit] = FF.pure[NClobOp, Unit](())
   def pure[A](a: A): NClobIO[A] = FF.pure[NClobOp, A](a)
   def raw[A](f: NClob => A): NClobIO[A] = FF.liftF(Raw(f))
-  def embed[F[_], J, A](j: J, fa: FF[F, A])(implicit ev: Embeddable[F, J]): FF[NClobOp, A] =
+  def embed[F[_], J, A](j: J, fa: FF[F, A])(using ev: Embeddable[F, J]): FF[NClobOp, A] =
     FF.liftF(Embed(ev.embed(j, fa)))
   def raiseError[A](err: Throwable): NClobIO[A] = FF.liftF[NClobOp, A](RaiseError(err))
   def handleErrorWith[A](fa: NClobIO[A])(f: Throwable => NClobIO[A]): NClobIO[A] =
@@ -197,7 +197,7 @@ object nclob { module =>
   private val monad = FF.catsFreeMonadForFree[NClobOp]
 
   // Typeclass instances for NClobIO
-  implicit val SyncNClobIO: Sync[NClobIO] =
+  given SyncNClobIO: Sync[NClobIO] =
     new Sync[NClobIO] {
       override val rootCancelScope = CancelScope.Cancelable
       override def pure[A](x: A): NClobIO[A] = monad.pure(x)
@@ -216,7 +216,7 @@ object nclob { module =>
       override def onCancel[A](fa: NClobIO[A], fin: NClobIO[Unit]): NClobIO[A] = module.onCancel(fa, fin)
     }
 
-  implicit def MonoidNClobIO[A](implicit M: Monoid[A]): Monoid[NClobIO[A]] =
+  given MonoidNClobIO[A](using M: Monoid[A]): Monoid[NClobIO[A]] =
     new Monoid[NClobIO[A]] {
       override val empty = monad.pure(M.empty)
       override def combine(x: NClobIO[A], y: NClobIO[A]) =

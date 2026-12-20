@@ -23,7 +23,7 @@ import doobie.util.pretty.*
 object analysis {
 
   /** Metadata for the JDBC end of a column/parameter mapping. */
-  final case class ColumnMeta(
+  case class ColumnMeta(
     jdbcType: JdbcType,
     vendorTypeName: String,
     nullability: Nullability,
@@ -31,7 +31,7 @@ object analysis {
   )
 
   /** Metadata for the JDBC end of a column/parameter mapping. */
-  final case class ParameterMeta(
+  case class ParameterMeta(
     jdbcType: JdbcType,
     vendorTypeName: String,
     nullability: Nullability,
@@ -44,7 +44,7 @@ object analysis {
     def msg: String
   }
 
-  final case class ParameterMisalignment(index: Int, alignment: Option[ParameterMeta]) extends AlignmentError {
+  case class ParameterMisalignment(index: Int, alignment: Option[ParameterMeta]) extends AlignmentError {
     val tag = "P"
     override def msg = this match {
       case ParameterMisalignment(_, None) =>
@@ -59,7 +59,7 @@ object analysis {
     }
   }
 
-  final case class ParameterTypeError(
+  case class ParameterTypeError(
     index: Int,
     put: Put[?],
     n: NullabilityKnown,
@@ -75,7 +75,7 @@ object analysis {
         .stripMargin.linesIterator.mkString(" ")
   }
 
-  final case class ColumnMisalignment(
+  case class ColumnMisalignment(
     index: Int,
     alignment: Either[(Get[?], NullabilityKnown), ColumnMeta],
   ) extends AlignmentError {
@@ -90,7 +90,7 @@ object analysis {
     }
   }
 
-  final case class NullabilityMisalignment(
+  case class NullabilityMisalignment(
     index: Int,
     name: String,
     st: Option[String],
@@ -110,7 +110,7 @@ object analysis {
     }
   }
 
-  final case class ColumnTypeError(
+  case class ColumnTypeError(
     index: Int,
     get: Get[?],
     n: NullabilityKnown,
@@ -128,7 +128,7 @@ object analysis {
         |""".stripMargin.linesIterator.mkString(" ")
   }
 
-  final case class ColumnTypeWarning(
+  case class ColumnTypeWarning(
     index: Int,
     get: Get[?],
     n: NullabilityKnown,
@@ -145,7 +145,7 @@ object analysis {
   }
 
   /** Compatibility analysis for the given statement and aligned mappings. */
-  final case class Analysis(
+  case class Analysis(
     driver: String,
     sqlKeywords: Set[String],
     sql: String,

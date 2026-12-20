@@ -25,7 +25,7 @@ import java.io.File
 // JDBC program using the low-level API
 object FreeUsage extends IOApp.Simple {
 
-  final case class CountryCode(code: String)
+  case class CountryCode(code: String)
 
   def run: IO[Unit] = {
     val db = Transactor.fromDriverManager[IO](

@@ -4,8 +4,8 @@
 
 package example
 
-import doobie.postgres.instances.array.*
-import doobie.postgres.instances.geometric.*
+import doobie.postgres.instances.array.given
+import doobie.postgres.instances.geometric.given
 import doobie.syntax.string.*
 import doobie.util.Read
 import doobie.util.Write
@@ -17,11 +17,7 @@ import org.postgresql.geometric.*
 // Some queries to test using the AnalysisTestSpec in src/test
 object AnalysisTest {
 
-  final case class Country(name: String, indepYear: Int)
-  object Country {
-    implicit val read: Read[Country] = Read.derived
-    implicit val write: Write[Country] = Write.derived
-  }
+  case class Country(name: String, indepYear: Int) derives Read, Write
 
   def speakerQuery(lang: String, pct: Double): Query0[Country] =
     sql"""

@@ -2349,15 +2349,15 @@ object ConnectionPoolSpec extends ZIOSpecDefault {
   }
 
   private def nanoTimeClock(base: zio.Clock, nanos: AtomicLong) = new zio.Clock {
-    override def currentTime(unit: => TimeUnit)(implicit trace: Trace) = base.currentTime(unit)
-    override def currentTime(unit: => ChronoUnit)(implicit trace: Trace, d: DummyImplicit) = base.currentTime(unit)
-    override def currentDateTime(implicit trace: Trace) = base.currentDateTime
-    override def instant(implicit trace: Trace) = base.instant
-    override def javaClock(implicit trace: Trace) = base.javaClock
-    override def localDateTime(implicit trace: Trace) = base.localDateTime
-    override def nanoTime(implicit trace: Trace) = ZIO.succeed(nanos.get)
-    override def scheduler(implicit trace: Trace) = base.scheduler
-    override def sleep(duration: => Duration)(implicit trace: Trace) = base.sleep(duration)
+    override def currentTime(unit: => TimeUnit)(using Trace) = base.currentTime(unit)
+    override def currentTime(unit: => ChronoUnit)(using Trace, DummyImplicit) = base.currentTime(unit)
+    override def currentDateTime(using Trace) = base.currentDateTime
+    override def instant(using Trace) = base.instant
+    override def javaClock(using Trace) = base.javaClock
+    override def localDateTime(using Trace) = base.localDateTime
+    override def nanoTime(using Trace) = ZIO.succeed(nanos.get)
+    override def scheduler(using Trace) = base.scheduler
+    override def sleep(duration: => Duration)(using Trace) = base.sleep(duration)
   }
 
   private def recordingPool(poolConfig: ConnectionPoolConfig = config.copy(size = 1))(connection: Int => StubConnection) = for {

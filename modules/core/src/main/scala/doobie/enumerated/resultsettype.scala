@@ -12,30 +12,25 @@ import doobie.util.invariant.*
 import java.sql.ResultSet.*
 
 /** @group Types */
-sealed abstract class ResultSetType(val toInt: Int) extends Product with Serializable
+enum ResultSetType(val toInt: Int) {
+  case TypeForwardOnly extends ResultSetType(TYPE_FORWARD_ONLY)
+  case TypeScrollInsensitive extends ResultSetType(TYPE_SCROLL_INSENSITIVE)
+  case TypeScrollSensitive extends ResultSetType(TYPE_SCROLL_SENSITIVE)
+}
 
 /** @group Modules */
 object ResultSetType {
 
-  /** @group Values */
-  case object TypeForwardOnly extends ResultSetType(TYPE_FORWARD_ONLY)
-
-  /** @group Values */
-  case object TypeScrollInsensitive extends ResultSetType(TYPE_SCROLL_INSENSITIVE)
-
-  /** @group Values */
-  case object TypeScrollSensitive extends ResultSetType(TYPE_SCROLL_SENSITIVE)
-
   def fromInt(n: Int): Option[ResultSetType] =
     Some(n) collect {
-      case TypeForwardOnly.toInt => TypeForwardOnly
-      case TypeScrollInsensitive.toInt => TypeScrollInsensitive
-      case TypeScrollSensitive.toInt => TypeScrollSensitive
+      case TYPE_FORWARD_ONLY => TypeForwardOnly
+      case TYPE_SCROLL_INSENSITIVE => TypeScrollInsensitive
+      case TYPE_SCROLL_SENSITIVE => TypeScrollSensitive
     }
 
-  def fromIntF[F[_]](n: Int)(implicit AE: ApplicativeError[F, Throwable]): F[ResultSetType] =
+  def fromIntF[F[_]](n: Int)(using ApplicativeError[F, Throwable]): F[ResultSetType] =
     ApplicativeError.liftFromOption(fromInt(n), InvalidOrdinal[ResultSetType](n))
 
-  implicit val EqResultSetType: Eq[ResultSetType] =
+  given EqResultSetType: Eq[ResultSetType] =
     Eq.by(_.toInt)
 }

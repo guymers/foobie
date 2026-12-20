@@ -29,7 +29,7 @@ trait ConnectionPool {
    * down, interrupting queued requests; subsequent requests fail with
    * [[DatabaseError.Connection.Closed]].
    */
-  def get(implicit trace: Trace): ZIO[Scope, DatabaseError.Connection, Connection]
+  def get(using Trace): ZIO[Scope, DatabaseError.Connection, Connection]
 }
 object ConnectionPool {
 
@@ -47,7 +47,7 @@ object ConnectionPool {
   def create(
     create: ZIO[Any, DatabaseError.Connection, Connection],
     config: ConnectionPoolConfig,
-  )(implicit trace: Trace): ZIO[Scope, Nothing, ConnectionPool] = for {
+  )(using Trace): ZIO[Scope, Nothing, ConnectionPool] = for {
     _ <- ZIO.unit
     errors = config.errors
     _ <- ZIO.die(new IllegalArgumentException(errors.mkString(", "))).when(errors.nonEmpty)
@@ -83,7 +83,7 @@ object ConnectionPool {
 
     private val maxLifetimeNanos = config.maxConnectionLifetime.toNanos
 
-    def shutdown(implicit trace: Trace): ZIO[Any, Nothing, Unit] = Promise.make[Nothing, Unit].flatMap { drained =>
+    def shutdown(using Trace): ZIO[Any, Nothing, Unit] = Promise.make[Nothing, Unit].flatMap { drained =>
       def awaitDrain(done: Promise[Nothing, Unit]) = ZIO.unlessZIO(done.isDone) {
         for {
           settled <- Promise.make[Nothing, Boolean]
@@ -108,7 +108,7 @@ object ConnectionPool {
       }
     }.uninterruptible
 
-    override def get(implicit trace: Trace) = ZIO.uninterruptibleMask { restore =>
+    override def get(using Trace) = ZIO.uninterruptibleMask { restore =>
       for {
         c <- acquireConnection(restore)
         _ <- inUse.increment
@@ -122,7 +122,7 @@ object ConnectionPool {
      * expired or invalid connections without losing queue position.
      */
     @SuppressWarnings(Array("org.wartremover.warts.Recursion"))
-    private def takeConnection(restore: Restore, waiterId: Option[Long], probe: Option[Backoff])(implicit trace: Trace) = {
+    private def takeConnection(restore: Restore, waiterId: Option[Long], probe: Option[Backoff])(using Trace) = {
       clock.nanoTime.flatMap { now =>
         transition {
           case pool: PoolState.Open => takeFrom(pool, now, restore, waiterId, probe)
@@ -137,7 +137,7 @@ object ConnectionPool {
       restore: Restore,
       waiterId: Option[Long],
       probe: Option[Backoff] = None,
-    )(implicit trace: Trace): (Checkout, PoolState.Open) = pool.idle match {
+    )(using Trace): (Checkout, PoolState.Open) = pool.idle match {
       case idle :: rest => (takeIdle(idle, now, restore, waiterId), pool.restoreProbe(probe).copy(idle = rest))
       case Nil =>
         probe.filter(pool.hasBackoff) match {
@@ -158,7 +158,7 @@ object ConnectionPool {
       now: Long,
       restore: Restore,
       waiterId: Option[Long],
-    )(implicit trace: Trace): Checkout = {
+    )(using Trace): Checkout = {
       def discard = discardInBackground(idle.c) *> takeConnection(restore, waiterId, probe = None)
 
       if (idle.c.expired(now)) discard
@@ -174,7 +174,7 @@ object ConnectionPool {
      * fiber waits for JDBC to finish before returning or discarding the
      * connection and releasing the slot.
      */
-    private def validateCheckout(c: ConnectionWrapper, restore: Restore)(implicit trace: Trace) = {
+    private def validateCheckout(c: ConnectionWrapper, restore: Restore)(using Trace) = {
       // The connection may expire while the driver is checking it.
       val check = validate(c) && withinLifetime(c)
       forkOnPool(check.uninterruptible).flatMap { checking =>
@@ -186,13 +186,13 @@ object ConnectionPool {
       }
     }
 
-    private def validate(c: ConnectionWrapper)(implicit trace: Trace) = {
+    private def validate(c: ConnectionWrapper)(using Trace) = {
       ZIO.attemptBlocking(c.connection.isValid(validationTimeoutSeconds)).catchAllCause {
         cause => ZIO.logWarningCause("Could not validate connection", cause).as(false)
       }
     }
 
-    private def acquireConnection(restore: Restore)(implicit trace: Trace) = {
+    private def acquireConnection(restore: Restore)(using Trace) = {
       clock.nanoTime.flatMap { now =>
         def counted(effect: Checkout) =
           waiting.increment *> effect.ensuring(waiting.decrement)
@@ -219,7 +219,7 @@ object ConnectionPool {
       pool: PoolState.Open,
       restore: Restore,
       existingId: Option[Long] = None,
-    )(implicit trace: Trace): (Checkout, PoolState.Open) = {
+    )(using Trace): (Checkout, PoolState.Open) = {
       val id = existingId.getOrElse(pool.nextWaiter)
       val nextWaiter = if (existingId.isDefined) pool.nextWaiter else id + 1
       val waiter = newPromise[Handoff]()
@@ -227,7 +227,7 @@ object ConnectionPool {
       (awaitSlot(id, waiter, restore), queued)
     }
 
-    private def scheduleBackoff(pending: Backoff)(implicit trace: Trace): ZIO[Any, Nothing, Unit] = {
+    private def scheduleBackoff(pending: Backoff)(using Trace): ZIO[Any, Nothing, Unit] = {
       val wake = transition {
         // A successful creation or a later failure may have superseded this timer.
         case open: PoolState.Open if open.hasBackoff(pending) =>
@@ -246,7 +246,7 @@ object ConnectionPool {
       id: Long,
       waiter: Waiter,
       restore: Restore,
-    )(implicit trace: Trace): Checkout = {
+    )(using Trace): Checkout = {
       restore(waiter.await).onInterrupt(leaveQueue(id, waiter)).flatMap {
         case Handoff.Reserved(idle) => clock.nanoTime.flatMap(takeIdle(idle, _, restore, Some(id)))
         case Handoff.Slot => takeConnection(restore, Some(id), probe = None)
@@ -254,7 +254,7 @@ object ConnectionPool {
       }
     }
 
-    private def leaveQueue(id: Long, waiter: Waiter)(implicit trace: Trace) = transition {
+    private def leaveQueue(id: Long, waiter: Waiter)(using Trace) = transition {
       case open: PoolState.Open if open.waiters.contains(id) =>
         (ZIO.unit, open.copy(waiters = open.waiters.removed(id)))
       // Both handoff and shutdown remove the waiter before signaling it.
@@ -268,9 +268,9 @@ object ConnectionPool {
         (settle, other)
     }
 
-    private def releaseSlot(implicit trace: Trace) = release(probe = None)
+    private def releaseSlot(using Trace) = release(probe = None)
 
-    private def release(probe: Option[Backoff])(implicit trace: Trace) = transition {
+    private def release(probe: Option[Backoff])(using Trace) = transition {
       case open: PoolState.Open =>
         val restored = open.restoreProbe(probe)
         (restored.dequeue, restored.backoff) match {
@@ -289,15 +289,15 @@ object ConnectionPool {
      * database may briefly see more than `size` connections as replacements
      * open.
      */
-    private def discardInBackground(c: ConnectionWrapper)(implicit trace: Trace) = {
+    private def discardInBackground(c: ConnectionWrapper)(using Trace) = {
       invalidated.increment *> forkOnPool(close(c).uninterruptible).unit
     }
 
-    private[ConnectionPool] def sweep(implicit trace: Trace): ZIO[Any, Nothing, Unit] = {
+    private[ConnectionPool] def sweep(using Trace): ZIO[Any, Nothing, Unit] = {
       sweepOnce.repeatWhile(identity).unit
     }
 
-    private def sweepOnce(implicit trace: Trace) = clock.nanoTime.flatMap { now =>
+    private def sweepOnce(using Trace) = clock.nanoTime.flatMap { now =>
       transition {
         case open: PoolState.Open =>
           val (expired, live) = open.idle.partition(_.c.expired(now))
@@ -313,7 +313,7 @@ object ConnectionPool {
      * Starts creation in a separate fiber. If the caller stops waiting, the
      * pool takes responsibility for the result and the slot.
      */
-    private def connect(restore: Restore, probe: Option[Backoff] = None)(implicit trace: Trace): Checkout = for {
+    private def connect(restore: Restore, probe: Option[Backoff] = None)(using Trace): Checkout = for {
       creator <- forkOnPool(open(probe).uninterruptible)
       // Await the Exit so an interruption from create itself goes through
       // releaseSlot below. Only caller cancellation needs settleAttempt.
@@ -326,19 +326,19 @@ object ConnectionPool {
       connection <- result.onError(_ => releaseSlot)
     } yield connection
 
-    private def settleAttempt(exit: Exit[DatabaseError.Connection, ConnectionWrapper])(implicit trace: Trace) = {
+    private def settleAttempt(exit: Exit[DatabaseError.Connection, ConnectionWrapper])(using Trace) = {
       exit.foldCauseZIO(
         cause => ZIO.logWarningCause("Could not create connection", cause).unless(cause.isInterruptedOnly) *> releaseSlot,
         returnConnection,
       )
     }
 
-    private def reusable(c: ConnectionWrapper, proxy: ConnectionProxy, failed: Boolean)(implicit trace: Trace): ZIO[Any, Nothing, Boolean] = {
+    private def reusable(c: ConnectionWrapper, proxy: ConnectionProxy, failed: Boolean)(using Trace): ZIO[Any, Nothing, Boolean] = {
       if (failed && config.alwaysInvalidateOnFailure) Exit.succeed(false)
       else withinLifetime(c) && JdbcConnection.reset(proxy) && (if (failed) validate(c) else Exit.succeed(true))
     }
 
-    private def checkin(c: ConnectionWrapper, proxy: ConnectionProxy, exit: Exit[Any, Any])(implicit trace: Trace) = {
+    private def checkin(c: ConnectionWrapper, proxy: ConnectionProxy, exit: Exit[Any, Any])(using Trace) = {
       state.get.flatMap {
         case _: PoolState.Closed => ZIO.succeed(proxy.discard()) *> close(c) *> inUse.decrement *> releaseSlot
         case _: PoolState.Open =>
@@ -354,11 +354,11 @@ object ConnectionPool {
      * to the idle stack and releases its slot. If shutdown has begun, closes
      * the connection before releasing the slot.
      */
-    private def returnConnection(c: ConnectionWrapper)(implicit trace: Trace): ZIO[Any, Nothing, Unit] = {
+    private def returnConnection(c: ConnectionWrapper)(using Trace): ZIO[Any, Nothing, Unit] = {
       clock.nanoTime.flatMap(now => returnIdle(Idle(c, now)))
     }
 
-    private def returnIdle(idle: Idle)(implicit trace: Trace): ZIO[Any, Nothing, Unit] = transition {
+    private def returnIdle(idle: Idle)(using Trace): ZIO[Any, Nothing, Unit] = transition {
       case pool: PoolState.Open =>
         pool.dequeue match {
           case Some((waiter, next)) => (waiter.succeed(Handoff.Reserved(idle)).unit, next)
@@ -372,7 +372,7 @@ object ConnectionPool {
      * Concurrent failures share one backoff delay. Only the active probe can
      * extend it, including if the probe itself is interrupted.
      */
-    private def creationFinished(exit: Exit[DatabaseError.Connection, Connection], probe: Option[Backoff])(implicit trace: Trace) = {
+    private def creationFinished(exit: Exit[DatabaseError.Connection, Connection], probe: Option[Backoff])(using Trace) = {
       def backoff(update: PoolState.Open => Boolean) = transition {
         case pool: PoolState.Open if update(pool) =>
           val pending = Backoff.afterFailure(pool.backoff)
@@ -398,7 +398,7 @@ object ConnectionPool {
       }
     }
 
-    private def open(probe: Option[Backoff])(implicit trace: Trace) = creating.increment *> (for {
+    private def open(probe: Option[Backoff])(using Trace) = creating.increment *> (for {
       connection <- create.onExit(creationFinished(_, probe))
       acquired <- clock.nanoTime
       variance <- zio.Random.nextDoubleBetween(0.9, 1.0)
@@ -406,33 +406,37 @@ object ConnectionPool {
       _ <- created.increment
     } yield c).ensuring(creating.decrement)
 
-    private def close(c: ConnectionWrapper)(implicit trace: Trace) = JdbcConnection.close(c.connection)
+    private def close(c: ConnectionWrapper)(using Trace) = JdbcConnection.close(c.connection)
 
-    private def withinLifetime(c: ConnectionWrapper)(implicit trace: Trace) = clock.nanoTime.map(!c.expired(_))
+    private def withinLifetime(c: ConnectionWrapper)(using Trace) = clock.nanoTime.map(!c.expired(_))
 
-    private def transition[E, A](f: PoolState => (ZIO[Any, E, A], PoolState))(implicit trace: Trace) = state.modify(f).flatten
+    private def transition[E, A](f: PoolState => (ZIO[Any, E, A], PoolState))(using Trace) = state.modify(f).flatten
 
-    private def forkOnPool[E, A](effect: ZIO[Any, E, A])(implicit trace: Trace): ZIO[Any, Nothing, zio.Fiber.Runtime[E, A]] =
-      ZIO.succeed(Unsafe.unsafe(implicit u => runtime.unsafe.fork(effect)))
+    private def forkOnPool[E, A](effect: ZIO[Any, E, A])(using Trace): ZIO[Any, Nothing, zio.Fiber.Runtime[E, A]] =
+      ZIO.succeed(Unsafe.unsafe { u =>
+        given Unsafe = u; runtime.unsafe.fork(effect)
+      })
 
-    private def newPromise[A](): Promise[Nothing, A] = Unsafe.unsafe(implicit u => Promise.unsafe.make[Nothing, A](FiberId.None))
+    private def newPromise[A](): Promise[Nothing, A] =
+      Unsafe.unsafe { u =>
+        given Unsafe = u; Promise.unsafe.make[Nothing, A](FiberId.None)
+      }
   }
 
   private type Waiter = Promise[Nothing, Handoff]
   private type Checkout = ZIO[Any, DatabaseError.Connection, ConnectionWrapper]
   private type Restore = ZIO.InterruptibilityRestorer
 
-  private sealed trait Handoff
-  private object Handoff {
-    final case class Reserved(idle: Idle) extends Handoff
-    case object Slot extends Handoff
-    final case class Probe(attempt: Backoff) extends Handoff
+  private enum Handoff {
+    case Reserved(idle: Idle)
+    case Slot
+    case Probe(attempt: Backoff)
   }
 
   private val sweepInterval = 30.seconds
   private val validationBypassNanos = 500.milliseconds.toNanos
 
-  private final case class Idle(c: ConnectionWrapper, since: Long) {
+  private case class Idle(c: ConnectionWrapper, since: Long) {
     def withinBypassWindow(now: Long): Boolean = now - since <= validationBypassNanos
   }
 
@@ -440,7 +444,7 @@ object ConnectionPool {
    * The timer enables one probe; claiming it clears `ready`. Compared by
    * reference (`eq`), so each transition allocates a fresh instance.
    */
-  private final case class Backoff(delay: Duration, ready: Boolean) {
+  private case class Backoff(delay: Duration, ready: Boolean) {
     def enable: Backoff = copy(ready = true)
     def retrying: Backoff = copy(ready = false)
   }
@@ -457,7 +461,7 @@ object ConnectionPool {
   private sealed trait PoolState
   private object PoolState {
 
-    final case class Open(
+    case class Open(
       idle: List[Idle],
       backoff: Option[Backoff],
       held: Int,
@@ -484,7 +488,7 @@ object ConnectionPool {
     }
 
     /** The pool completes `drained` when no slots remain in use. */
-    final case class Closed(remaining: Int, drained: Promise[Nothing, Unit]) extends PoolState
+    case class Closed(remaining: Int, drained: Promise[Nothing, Unit]) extends PoolState
 
     val empty: PoolState = Open(Nil, None, held = 0, waiters = TreeMap.empty, nextWaiter = 0L)
   }

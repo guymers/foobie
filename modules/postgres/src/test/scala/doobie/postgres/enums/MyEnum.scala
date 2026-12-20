@@ -8,12 +8,11 @@ import doobie.postgres.instances.enumeration.*
 import doobie.util.meta.Meta
 
 // create type myenum as enum ('foo', 'bar') <-- part of setup
-sealed trait MyEnum
+enum MyEnum {
+  case Foo, Bar
+}
 object MyEnum {
-  case object Foo extends MyEnum
-  case object Bar extends MyEnum
-
-  implicit val MyEnumMeta: Meta[MyEnum] =
+  given Meta[MyEnum] =
     pgEnumString(
       "myenum",
       {

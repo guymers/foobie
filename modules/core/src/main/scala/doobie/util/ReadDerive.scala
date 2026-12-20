@@ -10,7 +10,8 @@ import scala.compiletime.erasedValue
 import scala.compiletime.summonInline
 import scala.deriving.Mirror
 
-trait ReadPlatform {
+@SuppressWarnings(Array("org.wartremover.warts.Recursion"))
+trait ReadDerive {
 
   inline def summonAll[T <: Tuple]: List[Read[?]] = inline erasedValue[T] match {
     case _: EmptyTuple => Nil
@@ -19,11 +20,11 @@ trait ReadPlatform {
 
   inline def derived[A](using m: Mirror.ProductOf[A]): Read[A] = {
     lazy val typeclasses = summonAll[m.MirroredElemTypes]
-    new ReadPlatformInstance[A](m, typeclasses)
+    new ReadDerivedInstance[A](m, typeclasses)
   }
 }
 
-class ReadPlatformInstance[A](m: Mirror.ProductOf[A], typeclasses: => List[Read[?]]) extends Read[A] {
+class ReadDerivedInstance[A](m: Mirror.ProductOf[A], typeclasses: => List[Read[?]]) extends Read[A] {
   private lazy val instances = typeclasses
   override lazy val gets = instances.to(ArraySeq).flatMap(_.gets)
   override def unsafeGet(rs: ResultSet, i: Int) = {

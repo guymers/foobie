@@ -19,14 +19,14 @@ import scala.reflect.ClassTag
 object fragments {
 
   /** Returns `ANY(fa0, fa1, ...)` */
-  def any[F[_]: Reducible, A: ClassTag](fa: F[A])(implicit P: Put[Array[A]]): Fragment =
+  def any[F[_]: Reducible, A: ClassTag](fa: F[A])(using Put[Array[A]]): Fragment =
     fr"ANY(${Array.from(fa.toIterable)})"
 
   /**
    * Returns `?, ?, ?, ...` if `a` corresponds to one element or `(?,?,...),
    * (?,?,...), ...)` if `a` corresponds to more than one element
    */
-  def commas[F[_]: Reducible, A](fa: F[A])(implicit W: Write[A]): Fragment = {
+  def commas[F[_]: Reducible, A](fa: F[A])(using W: Write[A]): Fragment = {
     val sql = if (W.length == 1) "?" else List.fill(W.length)("?").foldSmash("(", ",", ")")
     val f = W.toFragment(_, sql)
     fa.reduceLeftTo(f) { case (fragment, v) => fr"$fragment, ${f(v)}" }
@@ -86,7 +86,7 @@ object fragments {
   def parentheses(f: Fragment): Fragment = fr0"(" ++ f ++ fr")"
 
   /** Returns `?,?,...,?` for the values in `a`. */
-  def values[A](a: A)(implicit W: Write[A]): Fragment =
+  def values[A](a: A)(using W: Write[A]): Fragment =
     W.toFragment(a)
 
 }
