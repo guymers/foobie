@@ -7,4 +7,4 @@ package doobie.postgres.instances
 import cats.Show
 import org.postgresql.util.PGobject
 
-given showPGobject: Show[PGobject] = Show.show(_.getValue.take(250))
+given showPGobject: Show[PGobject] = Show.show(o => Option(o.getValue).fold("null")(_.take(250)))

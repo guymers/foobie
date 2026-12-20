@@ -103,20 +103,23 @@ object query {
      * Apply the argument `a` to construct a program in [[ConnectionIO]]
      * yielding an `Iterator[F[B]]` whose elements contain up to `chunkSize`
      * rows. The iterator must be consumed while the connection that created it
-     * remains open.
+     * remains open. Call `close()` if consumption stops before exhaustion.
      * @group Results
      */
-    def iteratorWithChunkSize[F[_]](a: A, chunkSize: Int)(using Factory[B, F[B]]): ConnectionIO[Iterator[F[B]]] =
+    def iteratorWithChunkSize[F[_]](a: A, chunkSize: Int)(using
+      Factory[B, F[B]],
+    ): ConnectionIO[Iterator[F[B]] & AutoCloseable] =
       HC.iterator[F, B](sql, HPS.set(a), chunkSize)
 
     /**
      * Apply the argument `a` to construct a program in [[ConnectionIO]]
      * yielding an `Iterator[F[B]]` whose elements contain up to
      * `DefaultChunkSize` rows. The iterator must be consumed while the
-     * connection that created it remains open.
+     * connection that created it remains open. Call `close()` if consumption
+     * stops before exhaustion.
      * @group Results
      */
-    def iterator[F[_]](a: A)(using Factory[B, F[B]]): ConnectionIO[Iterator[F[B]]] =
+    def iterator[F[_]](a: A)(using Factory[B, F[B]]): ConnectionIO[Iterator[F[B]] & AutoCloseable] =
       iteratorWithChunkSize[F](a, DefaultChunkSize)
 
     /**
@@ -321,26 +324,23 @@ object query {
     /**
      * Program in [[ConnectionIO]] yielding an `Iterator[F[B]]` whose elements
      * contain up to `DefaultChunkSize` rows. The iterator must be consumed
-     * while the connection that created it remains open.
+     * while the connection that created it remains open. Call `close()` if
+     * consumption stops before exhaustion.
      * @group Results
      */
-    def iterator[F[_]](using Factory[B, F[B]]): ConnectionIO[Iterator[F[B]]] =
+    def iterator[F[_]](using Factory[B, F[B]]): ConnectionIO[Iterator[F[B]] & AutoCloseable] =
       iteratorWithChunkSize[F](DefaultChunkSize)
 
     /**
      * Program in [[ConnectionIO]] yielding an `Iterator[F[B]]` whose elements
      * contain up to `chunkSize` rows. The iterator must be consumed while the
-     * connection that created it remains open.
+     * connection that created it remains open. Call `close()` if consumption
+     * stops before exhaustion.
      * @group Results
      */
-    def iteratorWithChunkSize[F[_]](chunkSize: Int)(using f: Factory[B, F[B]]): ConnectionIO[Iterator[F[B]]] =
-      // implementation for binary compatability
-      streamWithChunkSize(chunkSize)
-        .chunkN(chunkSize)
-        .map(chunk => f.fromSpecific(chunk.iterator))
-        .compile
-        .toVector
-        .map(_.iterator)
+    def iteratorWithChunkSize[F[_]](chunkSize: Int)(using
+      Factory[B, F[B]],
+    ): ConnectionIO[Iterator[F[B]] & AutoCloseable]
 
     /**
      * Program in [[ConnectionIO]] yielding an `F[B]` accumulated via the

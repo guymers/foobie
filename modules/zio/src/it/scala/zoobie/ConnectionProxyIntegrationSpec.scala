@@ -155,7 +155,7 @@ object ConnectionProxyIntegrationSpec extends ZIOSpecDefault {
     host = "localhost",
     database = "world",
     username = "postgres",
-    password = "password",
+    password = Password("password"),
     applicationName = "doobie",
   )
 
@@ -163,7 +163,7 @@ object ConnectionProxyIntegrationSpec extends ZIOSpecDefault {
     host = "localhost",
     database = "world",
     username = "root",
-    password = "password",
+    password = Password("password"),
   )
 
   private def config(name: String) = ConnectionPoolConfig(

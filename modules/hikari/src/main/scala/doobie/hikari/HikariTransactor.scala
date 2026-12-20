@@ -114,7 +114,7 @@ object HikariTransactor {
     hikariConfig: HikariConfig,
     connectEC: ExecutionContext,
   ): Resource[M, HikariTransactor[M]] = Resource
-    .fromAutoCloseable(Sync[M].delay(new HikariDataSource(hikariConfig)))
+    .fromAutoCloseable(Sync[M].blocking(new HikariDataSource(hikariConfig)))
     .map(Transactor.fromDataSource[M](_, connectEC))
 
   /**

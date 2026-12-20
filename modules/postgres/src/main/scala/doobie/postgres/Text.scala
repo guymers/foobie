@@ -44,8 +44,12 @@ trait Text[A] { outer =>
   }
 
   /** `Text` is a contravariant functor. */
-  final def contramap[B](f: B => A): Text[B] =
-    Text.instance((b, sb) => outer.unsafeEncode(f(b), sb))
+  final def contramap[B](f: B => A): Text[B] = new Text[B] {
+    override def unsafeEncode(b: B, sb: StringBuilder): Unit =
+      outer.unsafeEncode(f(b), sb)
+    override def unsafeArrayEncode(b: B, sb: StringBuilder): Unit =
+      outer.unsafeArrayEncode(f(b), sb)
+  }
 
   /** `Text` is semigroupal. */
   def product[B](fb: Text[B]): Text[(A, B)] = new Text[(A, B)] {
@@ -121,7 +125,7 @@ object Text extends TextInstances0 {
     }
 
   // Char
-  given charInstance: Text[Char] = instance((n, sb) => { val _ = sb.append(n.toString) })
+  given charInstance: Text[Char] = stringInstance.contramap(_.toString)
 
   // Primitive Numerics
   given intInstance: Text[Int] = instance((n, sb) => { val _ = sb.append(n) })
@@ -140,23 +144,40 @@ object Text extends TextInstances0 {
   // Date, Time, etc.
 
   // Byte arrays in \\x01A3DD.. format.
-  given byteArrayInstance: Text[Array[Byte]] = instance { (bs, sb) =>
-    val _ = sb.append("\\\\x")
-    if (bs.length > 0) {
-      val hex = BigInt(1, bs).toString(16)
-      val pad = bs.length * 2 - hex.length
-      (0 until pad).foreach(_ => sb.append("0"))
-      val _ = sb.append(hex)
-      ()
+  given byteArrayInstance: Text[Array[Byte]] = new Text[Array[Byte]] {
+    private def appendHex(bs: Array[Byte], sb: StringBuilder): Unit =
+      if (bs.length > 0) {
+        val hex = BigInt(1, bs).toString(16)
+        val pad = bs.length * 2 - hex.length
+        (0 until pad).foreach(_ => sb.append("0"))
+        val _ = sb.append(hex)
+      }
+
+    override def unsafeEncode(bs: Array[Byte], sb: StringBuilder): Unit = {
+      val _ = sb.append("\\\\x")
+      appendHex(bs, sb)
+    }
+
+    override def unsafeArrayEncode(bs: Array[Byte], sb: StringBuilder): Unit = {
+      val _ = sb.append("\"\\\\\\\\x")
+      appendHex(bs, sb)
+      val _ = sb.append('"')
     }
   }
 
   given byteListInstance: Text[List[Byte]] = byteArrayInstance.contramap(_.toArray)
 
   // Any non-option Text can be lifted to Option
-  given option[A](using csv: Text[A]): Text[Option[A]] = instance {
-    case (Some(a), sb) => csv.unsafeEncode(a, sb)
-    case (None, sb) => val _ = sb.append(Text.NULL)
+  given option[A](using csv: Text[A]): Text[Option[A]] = new Text[Option[A]] {
+    override def unsafeEncode(a: Option[A], sb: StringBuilder): Unit = a match {
+      case Some(v) => csv.unsafeEncode(v, sb)
+      case None => val _ = sb.append(Text.NULL)
+    }
+
+    override def unsafeArrayEncode(a: Option[A], sb: StringBuilder): Unit = a match {
+      case Some(v) => csv.unsafeArrayEncode(v, sb)
+      case None => val _ = sb.append("NULL")
+    }
   }
 
   // EmptyTuple isn't a valid Text but a single-element Tuple is

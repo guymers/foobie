@@ -2,7 +2,6 @@
 // This software is licensed under the MIT License (MIT).
 // For more information see LICENSE or https://opensource.org/licenses/MIT
 
-// relies on streaming, so no cats for now
 package example
 
 import cats.effect.*
@@ -48,6 +47,7 @@ object PostgresNotify extends IOApp.Simple {
   ): Stream[IO, PGNotification] = {
     val stream = Stream.resource(channel(channelName)) *>
       Stream.eval(pgSleep(pollingInterval.toSeconds) *> PHC.pgGetNotifications <* HC.commit)
+        .repeat
         .flatMap(Stream.emits(_))
     stream.transact(xa)
   }

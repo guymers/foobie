@@ -76,7 +76,7 @@ object statement {
 
   /** @group Batching */
   def getResultSet[A](k: ResultSetIO[A]): StatementIO[A] =
-    FS.getResultSet.flatMap(s => FS.embed(s, k))
+    FS.getResultSet.bracket(s => FS.embed(s, k))(s => Option(s).fold(FS.unit)(rs => FS.embed(rs, FRS.close)))
 
   /** @group Properties */
   val getResultSetConcurrency: StatementIO[ResultSetConcurrency] =

@@ -141,7 +141,7 @@ sealed trait Read1 extends ReadDerive { this: Read.type =>
       override val gets = R.gets.map { case (g, _) => (g, Nullable) }
       @SuppressWarnings(Array("org.wartremover.warts.Var", "org.wartremover.warts.While"))
       override def unsafeGet(rs: ResultSet, i: Int) = {
-        // if first item is null or gets is empty => return None
+        // if all items are null, any non-nullable item is null, or gets is empty => return None
         var allNull = true
         var nonNullableIsNull = false
 
@@ -149,11 +149,10 @@ sealed trait Read1 extends ReadDerive { this: Read.type =>
         val iterator = R.gets.iterator
         while (iterator.hasNext && !nonNullableIsNull) {
           val (get, n) = iterator.next()
-          get.unsafeGetNullable(rs, _i) match {
-            case None =>
-              if (n == Nullability.NoNulls) nonNullableIsNull = true
-            case Some(_) =>
-              allNull = false
+          if (get.unsafeIsNull(rs, _i)) {
+            if (n == Nullability.NoNulls) nonNullableIsNull = true
+          } else {
+            allNull = false
           }
           _i = _i + 1
         }

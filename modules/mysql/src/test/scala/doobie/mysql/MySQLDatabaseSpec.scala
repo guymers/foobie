@@ -9,6 +9,7 @@ import zio.test.TestAspect
 import zio.test.ZIOSpec
 import zoobie.ConnectionPoolConfig
 import zoobie.DatabaseError
+import zoobie.Password
 import zoobie.Transactor
 import zoobie.mysql.MySQLConnectionConfig
 
@@ -37,7 +38,7 @@ object MySQLDatabaseSpec {
     host = "localhost",
     database = "world",
     username = "root",
-    password = "password",
+    password = Password("password"),
     properties = Map(
       // args from solution 2a https://docs.oracle.com/cd/E17952_01/connector-j-8.0-en/connector-j-time-instants.html
       "preserveInstants" -> "true",

@@ -25,10 +25,14 @@ object FragmentsSuite extends H2DatabaseSpec {
       assertTrue(any(nel).query[Unit].sql == "ANY(?) ")
     },
     test("commas for one column") {
-      assertTrue(commas(NonEmptyList.of(1, 2)).query[Unit].sql == "?, ? ")
+      assertTrue(commas(NonEmptyList.one(1)).query[Unit].sql == "?") &&
+      assertTrue(commas(NonEmptyList.of(1, 2)).query[Unit].sql == "?, ?") &&
+      assertTrue(commas(NonEmptyList.of(1, 2, 3)).query[Unit].sql == "?, ?, ?")
     },
     test("commas for two columns") {
-      assertTrue(commas(NonEmptyList.of((1, true), (2, false))).query[Unit].sql == "(?,?), (?,?) ")
+      assertTrue(commas(NonEmptyList.one((1, true))).query[Unit].sql == "(?,?)") &&
+      assertTrue(commas(NonEmptyList.of((1, true), (2, false))).query[Unit].sql == "(?,?), (?,?)") &&
+      assertTrue(commas(NonEmptyList.of((1, true), (2, false), (3, true))).query[Unit].sql == "(?,?), (?,?), (?,?)")
     },
     suite("and")(
       test("many") {
@@ -104,7 +108,7 @@ object FragmentsSuite extends H2DatabaseSpec {
       assertTrue(whereOrOpt(ofs(0)).query[Unit].sql == "WHERE (? ) ")
     },
     test("whereOrOpt (none)") {
-      assertTrue(whereAndOpt(None, None).query[Unit].sql == "")
+      assertTrue(whereOrOpt(None, None).query[Unit].sql == "")
     },
     test("values (1)") {
       val c = Contact(Person("Bob", 42), Some("addr"))

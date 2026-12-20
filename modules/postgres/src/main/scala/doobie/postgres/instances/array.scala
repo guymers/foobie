@@ -55,7 +55,7 @@ object array {
   // The type names provided here are what is reported by JDBC when metadata is requested; there
   // are numerous aliases but these are the ones we need.
 
-  private val boxedPairBoolean = boxedPair[java.lang.Boolean]("bit", "_bit")
+  private val boxedPairBoolean = boxedPair[java.lang.Boolean]("bool", "_bool", "_bit")
   given unliftedBooleanArrayType: Meta[Array[java.lang.Boolean]] = boxedPairBoolean._1
   given liftedBooleanArrayType: Meta[Array[Option[java.lang.Boolean]]] = boxedPairBoolean._2
 
@@ -89,7 +89,7 @@ object array {
 
   private val boxedPairBigDecimal = boxedPair[java.math.BigDecimal]("numeric", "_decimal", "_numeric")
   given unliftedBigDecimalArrayType: Meta[Array[java.math.BigDecimal]] = boxedPairBigDecimal._1
-  given iftedBigDecimalArrayType: Meta[Array[Option[java.math.BigDecimal]]] = boxedPairBigDecimal._2
+  given liftedBigDecimalArrayType: Meta[Array[Option[java.math.BigDecimal]]] = boxedPairBigDecimal._2
 
   private val boxedPairDate = boxedPair[java.sql.Date]("date", "_date")
   given unliftedDateArrayType: Meta[Array[java.sql.Date]] = boxedPairDate._1
