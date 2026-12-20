@@ -8,6 +8,7 @@ import cats.effect.IO
 import cats.effect.IOApp
 import cats.syntax.list.*
 import cats.syntax.traverse.*
+import doobie.syntax.connectionio.*
 import doobie.syntax.string.*
 import doobie.util.Read
 import doobie.util.fragment.Fragment
@@ -61,9 +62,7 @@ object FragmentExample extends IOApp.Simple {
     select(Some("U%"), None, List("USA", "GBR", "FRA"), 10),
     select(Some("U%"), Some(100000000), List("USA", "GBR", "FRA"), 10),
   ).traverse { q =>
-    val y = xa.yolo
-    import y.*
-    q.check *> q.quick
+    q.to[List].transact(xa).flatMap(IO.println)
   }
 
   def run: IO[Unit] =
