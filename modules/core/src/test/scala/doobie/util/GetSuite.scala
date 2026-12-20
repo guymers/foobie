@@ -4,8 +4,8 @@
 
 package doobie.util
 
+import doobie.H2DatabaseSpec
 import doobie.enumerated.JdbcType
-import doobie.h2.H2DatabaseSpec
 import doobie.syntax.string.*
 import doobie.util.invariant.InvalidValue
 import doobie.util.invariant.NonNullableColumnRead

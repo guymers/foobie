@@ -4,7 +4,7 @@
 
 package doobie.util
 
-import doobie.h2.H2DatabaseSpec
+import doobie.H2DatabaseSpec
 import zio.test.assertCompletes
 
 object PutSuite extends H2DatabaseSpec {
