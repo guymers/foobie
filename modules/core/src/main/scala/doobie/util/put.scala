@@ -18,8 +18,8 @@ import scala.reflect.ClassTag
 sealed abstract class Put[A](
   val typeStack: NonEmptyList[Option[String]],
   val jdbcTargets: NonEmptyList[JdbcType],
-  val put: ContravariantCoyoneda[(PreparedStatement, Int, *) => Unit, A],
-  val update: ContravariantCoyoneda[(ResultSet, Int, *) => Unit, A],
+  val put: ContravariantCoyoneda[[X] =>> (PreparedStatement, Int, X) => Unit, A],
+  val update: ContravariantCoyoneda[[X] =>> (ResultSet, Int, X) => Unit, A],
 ) {
 
   protected def contramapImpl[B](f: B => A, typ: Option[String]): Put[B]
@@ -29,7 +29,7 @@ sealed abstract class Put[A](
   final def contramap[B](f: B => A): Put[B] =
     contramapImpl(f, None)
 
-  final def tcontramap[B](f: B => A)(implicit ev: TypeName[B]): Put[B] =
+  final def tcontramap[B](f: B => A)(using ev: TypeName[B]): Put[B] =
     contramapImpl(f, Some(ev.value))
 
   @SuppressWarnings(Array("org.wartremover.warts.Throw"))
@@ -60,13 +60,13 @@ sealed abstract class Put[A](
 
 object Put extends PutInstances {
 
-  def apply[A](implicit ev: Put[A]): ev.type = ev
+  def apply[A](using ev: Put[A]): ev.type = ev
 
-  final case class Basic[A](
+  case class Basic[A](
     override val typeStack: NonEmptyList[Option[String]],
     override val jdbcTargets: NonEmptyList[JdbcType],
-    override val put: ContravariantCoyoneda[(PreparedStatement, Int, *) => Unit, A],
-    override val update: ContravariantCoyoneda[(ResultSet, Int, *) => Unit, A],
+    override val put: ContravariantCoyoneda[[X] =>> (PreparedStatement, Int, X) => Unit, A],
+    override val update: ContravariantCoyoneda[[X] =>> (ResultSet, Int, X) => Unit, A],
   ) extends Put[A](typeStack, jdbcTargets, put, update) {
 
     protected def contramapImpl[B](f: B => A, typ: Option[String]): Put[B] =
@@ -83,29 +83,29 @@ object Put extends PutInstances {
       jdbcTargets: NonEmptyList[JdbcType],
       put: (PreparedStatement, Int, A) => Unit,
       update: (ResultSet, Int, A) => Unit,
-    )(implicit ev: TypeName[A]): Basic[A] =
+    )(using ev: TypeName[A]): Basic[A] =
       Basic(
         NonEmptyList.of(Some(ev.value)),
         jdbcTargets,
-        ContravariantCoyoneda.lift[(PreparedStatement, Int, *) => Unit, A](put),
-        ContravariantCoyoneda.lift[(ResultSet, Int, *) => Unit, A](update),
+        ContravariantCoyoneda.lift[[X] =>> (PreparedStatement, Int, X) => Unit, A](put),
+        ContravariantCoyoneda.lift[[X] =>> (ResultSet, Int, X) => Unit, A](update),
       )
 
     def one[A](
       jdbcTarget: JdbcType,
       put: (PreparedStatement, Int, A) => Unit,
       update: (ResultSet, Int, A) => Unit,
-    )(implicit ev: TypeName[A]): Basic[A] =
+    )(using ev: TypeName[A]): Basic[A] =
       many(NonEmptyList.of(jdbcTarget), put, update)
 
   }
 
-  final case class Advanced[A](
+  case class Advanced[A](
     override val typeStack: NonEmptyList[Option[String]],
     override val jdbcTargets: NonEmptyList[JdbcType],
     val schemaTypes: NonEmptyList[String],
-    override val put: ContravariantCoyoneda[(PreparedStatement, Int, *) => Unit, A],
-    override val update: ContravariantCoyoneda[(ResultSet, Int, *) => Unit, A],
+    override val put: ContravariantCoyoneda[[X] =>> (PreparedStatement, Int, X) => Unit, A],
+    override val update: ContravariantCoyoneda[[X] =>> (ResultSet, Int, X) => Unit, A],
   ) extends Put[A](typeStack, jdbcTargets, put, update) {
 
     protected def contramapImpl[B](f: B => A, typ: Option[String]): Put[B] =
@@ -122,13 +122,13 @@ object Put extends PutInstances {
       schemaTypes: NonEmptyList[String],
       put: (PreparedStatement, Int, A) => Unit,
       update: (ResultSet, Int, A) => Unit,
-    )(implicit ev: TypeName[A]): Advanced[A] =
+    )(using ev: TypeName[A]): Advanced[A] =
       Advanced(
         NonEmptyList.of(Some(ev.value)),
         jdbcTargets,
         schemaTypes,
-        ContravariantCoyoneda.lift[(PreparedStatement, Int, *) => Unit, A](put),
-        ContravariantCoyoneda.lift[(ResultSet, Int, *) => Unit, A](update),
+        ContravariantCoyoneda.lift[[X] =>> (PreparedStatement, Int, X) => Unit, A](put),
+        ContravariantCoyoneda.lift[[X] =>> (ResultSet, Int, X) => Unit, A](update),
       )
 
     def one[A: TypeName](
@@ -170,24 +170,24 @@ object Put extends PutInstances {
 
   }
 
-  /** An implicit Meta[A] means we also have an implicit Put[A]. */
-  implicit def fromMeta[A](implicit m: Meta[A]): Put[A] = m.put
+  /** A given Meta[A] means we also have a given Put[A]. */
+  given fromMeta[A](using m: Meta[A]): Put[A] = m.put
 
 }
 
 trait PutInstances {
 
   /** @group Instances */
-  implicit val ContravariantPut: Contravariant[Put] = new Contravariant[Put] {
+  given ContravariantPut: Contravariant[Put] = new Contravariant[Put] {
     override def contramap[A, B](fa: Put[A])(f: B => A) = fa.contramap(f)
   }
 
   /** @group Instances */
-  implicit def ArrayTypeAsListPut[A: ClassTag](implicit ev: Put[Array[A]]): Put[List[A]] =
+  given ArrayTypeAsListPut[A: ClassTag](using ev: Put[Array[A]]): Put[List[A]] =
     ev.tcontramap(_.toArray)
 
   /** @group Instances */
-  implicit def ArrayTypeAsVectorPut[A: ClassTag](implicit ev: Put[Array[A]]): Put[Vector[A]] =
+  given ArrayTypeAsVectorPut[A: ClassTag](using ev: Put[Array[A]]): Put[Vector[A]] =
     ev.tcontramap(_.toArray)
 
 }

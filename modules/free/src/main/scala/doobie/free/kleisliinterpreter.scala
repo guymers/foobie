@@ -77,30 +77,30 @@ import java.util.logging.Logger
 import scala.concurrent.duration.FiniteDuration
 
 object KleisliInterpreter {
-  def apply[M[_]](implicit M: Sync[M]): KleisliInterpreter[M] = new KleisliInterpreter[M]
+  def apply[M[_]](using Sync[M]): KleisliInterpreter[M] = new KleisliInterpreter[M]
 }
 
 // Family of interpreters into Kleisli arrows for some monad M.
-class KleisliInterpreter[M[_]](implicit val syncM: Sync[M]) { outer =>
+class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
 
   // The 14 interpreters, with definitions below. These can be overridden to customize behavior.
-  lazy val NClobInterpreter: NClobOp ~> Kleisli[M, NClob, *] = new NClobInterpreter {}
-  lazy val BlobInterpreter: BlobOp ~> Kleisli[M, Blob, *] = new BlobInterpreter {}
-  lazy val ClobInterpreter: ClobOp ~> Kleisli[M, Clob, *] = new ClobInterpreter {}
-  lazy val DatabaseMetaDataInterpreter: DatabaseMetaDataOp ~> Kleisli[M, DatabaseMetaData, *] =
+  lazy val NClobInterpreter: NClobOp ~> ([A] =>> Kleisli[M, NClob, A]) = new NClobInterpreter {}
+  lazy val BlobInterpreter: BlobOp ~> ([A] =>> Kleisli[M, Blob, A]) = new BlobInterpreter {}
+  lazy val ClobInterpreter: ClobOp ~> ([A] =>> Kleisli[M, Clob, A]) = new ClobInterpreter {}
+  lazy val DatabaseMetaDataInterpreter: DatabaseMetaDataOp ~> ([A] =>> Kleisli[M, DatabaseMetaData, A]) =
     new DatabaseMetaDataInterpreter {}
-  lazy val DriverInterpreter: DriverOp ~> Kleisli[M, Driver, *] = new DriverInterpreter {}
-  lazy val RefInterpreter: RefOp ~> Kleisli[M, Ref, *] = new RefInterpreter {}
-  lazy val SQLDataInterpreter: SQLDataOp ~> Kleisli[M, SQLData, *] = new SQLDataInterpreter {}
-  lazy val SQLInputInterpreter: SQLInputOp ~> Kleisli[M, SQLInput, *] = new SQLInputInterpreter {}
-  lazy val SQLOutputInterpreter: SQLOutputOp ~> Kleisli[M, SQLOutput, *] = new SQLOutputInterpreter {}
-  lazy val ConnectionInterpreter: ConnectionOp ~> Kleisli[M, Connection, *] = new ConnectionInterpreter {}
-  lazy val StatementInterpreter: StatementOp ~> Kleisli[M, Statement, *] = new StatementInterpreter {}
-  lazy val PreparedStatementInterpreter: PreparedStatementOp ~> Kleisli[M, PreparedStatement, *] =
+  lazy val DriverInterpreter: DriverOp ~> ([A] =>> Kleisli[M, Driver, A]) = new DriverInterpreter {}
+  lazy val RefInterpreter: RefOp ~> ([A] =>> Kleisli[M, Ref, A]) = new RefInterpreter {}
+  lazy val SQLDataInterpreter: SQLDataOp ~> ([A] =>> Kleisli[M, SQLData, A]) = new SQLDataInterpreter {}
+  lazy val SQLInputInterpreter: SQLInputOp ~> ([A] =>> Kleisli[M, SQLInput, A]) = new SQLInputInterpreter {}
+  lazy val SQLOutputInterpreter: SQLOutputOp ~> ([A] =>> Kleisli[M, SQLOutput, A]) = new SQLOutputInterpreter {}
+  lazy val ConnectionInterpreter: ConnectionOp ~> ([A] =>> Kleisli[M, Connection, A]) = new ConnectionInterpreter {}
+  lazy val StatementInterpreter: StatementOp ~> ([A] =>> Kleisli[M, Statement, A]) = new StatementInterpreter {}
+  lazy val PreparedStatementInterpreter: PreparedStatementOp ~> ([A] =>> Kleisli[M, PreparedStatement, A]) =
     new PreparedStatementInterpreter {}
-  lazy val CallableStatementInterpreter: CallableStatementOp ~> Kleisli[M, CallableStatement, *] =
+  lazy val CallableStatementInterpreter: CallableStatementOp ~> ([A] =>> Kleisli[M, CallableStatement, A]) =
     new CallableStatementInterpreter {}
-  lazy val ResultSetInterpreter: ResultSetOp ~> Kleisli[M, ResultSet, *] = new ResultSetInterpreter {}
+  lazy val ResultSetInterpreter: ResultSetOp ~> ([A] =>> Kleisli[M, ResultSet, A]) = new ResultSetInterpreter {}
 
   // Some methods are common to all interpreters and can be overridden to change behavior globally.
   def primitive[J, A](f: J => A): Kleisli[M, J, A] = Kleisli { a =>
@@ -121,28 +121,28 @@ class KleisliInterpreter[M[_]](implicit val syncM: Sync[M]) { outer =>
   def canceled[J]: Kleisli[M, J, Unit] = Kleisli(_ => syncM.canceled)
 
   // for operations using free structures we call the interpreter recursively
-  def handleErrorWith[G[_], J, A](interpreter: G ~> Kleisli[M, J, *])(fa: Free[G, A])(f: Throwable => Free[
+  def handleErrorWith[G[_], J, A](interpreter: G ~> ([A] =>> Kleisli[M, J, A]))(fa: Free[G, A])(f: Throwable => Free[
     G,
     A,
   ]): Kleisli[M, J, A] = Kleisli { j =>
     syncM.handleErrorWith(fa.foldMap(interpreter).run(j))(f.andThen(_.foldMap(interpreter).run(j)))
   }
-  def forceR[G[_], J, A, B](interpreter: G ~> Kleisli[M, J, *])(fa: Free[G, A])(fb: Free[G, B]): Kleisli[M, J, B] =
+  def forceR[G[_], J, A, B](interpreter: G ~> ([A] =>> Kleisli[M, J, A]))(fa: Free[G, A])(fb: Free[G, B]): Kleisli[M, J, B] =
     Kleisli { j =>
       syncM.forceR(fa.foldMap(interpreter).run(j))(fb.foldMap(interpreter).run(j))
     }
   def uncancelable[G[_], J, A](
-    interpreter: G ~> Kleisli[M, J, *],
-    capture: Poll[M] => Poll[Free[G, *]],
-  )(body: Poll[Free[G, *]] => Free[G, A]): Kleisli[M, J, A] = Kleisli { j =>
+    interpreter: G ~> ([A] =>> Kleisli[M, J, A]),
+    capture: Poll[M] => Poll[[A] =>> Free[G, A]],
+  )(body: Poll[[A] =>> Free[G, A]] => Free[G, A]): Kleisli[M, J, A] = Kleisli { j =>
     syncM.uncancelable(body.compose(capture).andThen(_.foldMap(interpreter).run(j)))
   }
   @SuppressWarnings(Array("org.wartremover.warts.AsInstanceOf"))
-  def poll[G[_], J, A](interpreter: G ~> Kleisli[M, J, *])(mpoll: Any, fa: Free[G, A]): Kleisli[M, J, A] =
+  def poll[G[_], J, A](interpreter: G ~> ([A] =>> Kleisli[M, J, A]))(mpoll: Any, fa: Free[G, A]): Kleisli[M, J, A] =
     Kleisli { j =>
       mpoll.asInstanceOf[Poll[M]].apply(fa.foldMap(interpreter).run(j))
     }
-  def onCancel[G[_], J, A](interpreter: G ~> Kleisli[M, J, *])(fa: Free[G, A], fin: Free[G, Unit]): Kleisli[M, J, A] =
+  def onCancel[G[_], J, A](interpreter: G ~> ([A] =>> Kleisli[M, J, A]))(fa: Free[G, A], fin: Free[G, Unit]): Kleisli[M, J, A] =
     Kleisli { j =>
       syncM.onCancel(fa.foldMap(interpreter).run(j), fin.foldMap(interpreter).run(j))
     }
@@ -164,7 +164,7 @@ class KleisliInterpreter[M[_]](implicit val syncM: Sync[M]) { outer =>
   }
 
   // Interpreters
-  trait NClobInterpreter extends NClobOp.Visitor[Kleisli[M, NClob, *]] {
+  trait NClobInterpreter extends NClobOp.Visitor[[A] =>> Kleisli[M, NClob, A]] {
 
     // common operations delegate to outer interpreter
     override def raw[A](f: NClob => A): Kleisli[M, NClob, A] = outer.raw(f)
@@ -202,7 +202,7 @@ class KleisliInterpreter[M[_]](implicit val syncM: Sync[M]) { outer =>
 
   }
 
-  trait BlobInterpreter extends BlobOp.Visitor[Kleisli[M, Blob, *]] {
+  trait BlobInterpreter extends BlobOp.Visitor[[A] =>> Kleisli[M, Blob, A]] {
 
     // common operations delegate to outer interpreter
     override def raw[A](f: Blob => A): Kleisli[M, Blob, A] = outer.raw(f)
@@ -238,7 +238,7 @@ class KleisliInterpreter[M[_]](implicit val syncM: Sync[M]) { outer =>
 
   }
 
-  trait ClobInterpreter extends ClobOp.Visitor[Kleisli[M, Clob, *]] {
+  trait ClobInterpreter extends ClobOp.Visitor[[A] =>> Kleisli[M, Clob, A]] {
 
     // common operations delegate to outer interpreter
     override def raw[A](f: Clob => A): Kleisli[M, Clob, A] = outer.raw(f)
@@ -276,7 +276,7 @@ class KleisliInterpreter[M[_]](implicit val syncM: Sync[M]) { outer =>
 
   }
 
-  trait DatabaseMetaDataInterpreter extends DatabaseMetaDataOp.Visitor[Kleisli[M, DatabaseMetaData, *]] {
+  trait DatabaseMetaDataInterpreter extends DatabaseMetaDataOp.Visitor[[A] =>> Kleisli[M, DatabaseMetaData, A]] {
 
     // common operations delegate to outer interpreter
     override def raw[A](f: DatabaseMetaData => A): Kleisli[M, DatabaseMetaData, A] = outer.raw(f)
@@ -544,7 +544,7 @@ class KleisliInterpreter[M[_]](implicit val syncM: Sync[M]) { outer =>
 
   }
 
-  trait DriverInterpreter extends DriverOp.Visitor[Kleisli[M, Driver, *]] {
+  trait DriverInterpreter extends DriverOp.Visitor[[A] =>> Kleisli[M, Driver, A]] {
 
     // common operations delegate to outer interpreter
     override def raw[A](f: Driver => A): Kleisli[M, Driver, A] = outer.raw(f)
@@ -576,7 +576,7 @@ class KleisliInterpreter[M[_]](implicit val syncM: Sync[M]) { outer =>
 
   }
 
-  trait RefInterpreter extends RefOp.Visitor[Kleisli[M, Ref, *]] {
+  trait RefInterpreter extends RefOp.Visitor[[A] =>> Kleisli[M, Ref, A]] {
 
     // common operations delegate to outer interpreter
     override def raw[A](f: Ref => A): Kleisli[M, Ref, A] = outer.raw(f)
@@ -605,7 +605,7 @@ class KleisliInterpreter[M[_]](implicit val syncM: Sync[M]) { outer =>
 
   }
 
-  trait SQLDataInterpreter extends SQLDataOp.Visitor[Kleisli[M, SQLData, *]] {
+  trait SQLDataInterpreter extends SQLDataOp.Visitor[[A] =>> Kleisli[M, SQLData, A]] {
 
     // common operations delegate to outer interpreter
     override def raw[A](f: SQLData => A): Kleisli[M, SQLData, A] = outer.raw(f)
@@ -634,7 +634,7 @@ class KleisliInterpreter[M[_]](implicit val syncM: Sync[M]) { outer =>
 
   }
 
-  trait SQLInputInterpreter extends SQLInputOp.Visitor[Kleisli[M, SQLInput, *]] {
+  trait SQLInputInterpreter extends SQLInputOp.Visitor[[A] =>> Kleisli[M, SQLInput, A]] {
 
     // common operations delegate to outer interpreter
     override def raw[A](f: SQLInput => A): Kleisli[M, SQLInput, A] = outer.raw(f)
@@ -688,7 +688,7 @@ class KleisliInterpreter[M[_]](implicit val syncM: Sync[M]) { outer =>
 
   }
 
-  trait SQLOutputInterpreter extends SQLOutputOp.Visitor[Kleisli[M, SQLOutput, *]] {
+  trait SQLOutputInterpreter extends SQLOutputOp.Visitor[[A] =>> Kleisli[M, SQLOutput, A]] {
 
     // common operations delegate to outer interpreter
     override def raw[A](f: SQLOutput => A): Kleisli[M, SQLOutput, A] = outer.raw(f)
@@ -743,7 +743,7 @@ class KleisliInterpreter[M[_]](implicit val syncM: Sync[M]) { outer =>
 
   }
 
-  trait ConnectionInterpreter extends ConnectionOp.Visitor[Kleisli[M, Connection, *]] {
+  trait ConnectionInterpreter extends ConnectionOp.Visitor[[A] =>> Kleisli[M, Connection, A]] {
 
     // common operations delegate to outer interpreter
     override def raw[A](f: Connection => A): Kleisli[M, Connection, A] = outer.raw(f)
@@ -831,7 +831,7 @@ class KleisliInterpreter[M[_]](implicit val syncM: Sync[M]) { outer =>
 
   }
 
-  trait StatementInterpreter extends StatementOp.Visitor[Kleisli[M, Statement, *]] {
+  trait StatementInterpreter extends StatementOp.Visitor[[A] =>> Kleisli[M, Statement, A]] {
 
     // common operations delegate to outer interpreter
     override def raw[A](f: Statement => A): Kleisli[M, Statement, A] = outer.raw(f)
@@ -914,7 +914,7 @@ class KleisliInterpreter[M[_]](implicit val syncM: Sync[M]) { outer =>
 
   }
 
-  trait PreparedStatementInterpreter extends PreparedStatementOp.Visitor[Kleisli[M, PreparedStatement, *]] {
+  trait PreparedStatementInterpreter extends PreparedStatementOp.Visitor[[A] =>> Kleisli[M, PreparedStatement, A]] {
 
     // common operations delegate to outer interpreter
     override def raw[A](f: PreparedStatement => A): Kleisli[M, PreparedStatement, A] = outer.raw(f)
@@ -1061,7 +1061,7 @@ class KleisliInterpreter[M[_]](implicit val syncM: Sync[M]) { outer =>
 
   }
 
-  trait CallableStatementInterpreter extends CallableStatementOp.Visitor[Kleisli[M, CallableStatement, *]] {
+  trait CallableStatementInterpreter extends CallableStatementOp.Visitor[[A] =>> Kleisli[M, CallableStatement, A]] {
 
     // common operations delegate to outer interpreter
     override def raw[A](f: CallableStatement => A): Kleisli[M, CallableStatement, A] = outer.raw(f)
@@ -1328,7 +1328,7 @@ class KleisliInterpreter[M[_]](implicit val syncM: Sync[M]) { outer =>
 
   }
 
-  trait ResultSetInterpreter extends ResultSetOp.Visitor[Kleisli[M, ResultSet, *]] {
+  trait ResultSetInterpreter extends ResultSetOp.Visitor[[A] =>> Kleisli[M, ResultSet, A]] {
 
     // common operations delegate to outer interpreter
     override def raw[A](f: ResultSet => A): Kleisli[M, ResultSet, A] = outer.raw(f)

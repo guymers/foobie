@@ -2,11 +2,7 @@
 // This software is licensed under the MIT License (MIT).
 // For more information see LICENSE or https://opensource.org/licenses/MIT
 
-package doobie
+package doobie.munit
 
-package object munit {
-
-  type Checker[M[_]] = analysisspec.Checker[M]
-  type IOChecker = analysisspec.IOChecker
-
-}
+type Checker[M[_]] = analysisspec.Checker[M]
+type IOChecker = analysisspec.IOChecker

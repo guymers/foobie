@@ -15,8 +15,8 @@ import doobie.syntax.string.*
  */
 object Noop {
 
-  def noop[S[_]]: S ~> Either[String, *] =
-    new (S ~> Either[String, *]) {
+  def noop[S[_]]: S ~> ([A] =>> Either[String, A]) =
+    new (S ~> ([A] =>> Either[String, A])) {
       def apply[A](c: S[A]) = Left(s"Can't interpret $c")
     }
 

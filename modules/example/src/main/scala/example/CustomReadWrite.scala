@@ -16,14 +16,14 @@ import java.sql.Date
 
 object CustomReadWrite {
 
-  final case class PosixTime(time: Long)
+  case class PosixTime(time: Long)
   object PosixTime {
-    implicit val get: Get[PosixTime] = Get[Long].map(apply(_))
-    implicit val put: Put[PosixTime] = Put[Long].contramap(_.time)
+    given Get[PosixTime] = Get[Long].map(apply(_))
+    given Put[PosixTime] = Put[Long].contramap(_.time)
   }
 
   // Create our base Meta by invariant mapping an existing one.
-  implicit val LongPosixTimeScalaType: Meta[PosixTime] =
+  given Meta[PosixTime] =
     Meta[Date].timap(d => PosixTime(d.getTime))(t => new Date(t.time))
 
   // What we just defined

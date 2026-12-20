@@ -69,12 +69,10 @@ class insert {
   def array_2048(state: state): Int = state.transact(array(2048))
 }
 object insert {
-  import doobie.postgres.instances.array.*
+  import doobie.postgres.instances.array.given
 
-  final case class Widget(name: String, extensions: Int, produced: LocalDate)
+  case class Widget(name: String, extensions: Int, produced: LocalDate) derives Write
   object Widget {
-    implicit val write: Write[Widget] = Write.derived
-
     private val now = LocalDate.now()
 
     def generate(n: Int) = Vector.fill(n)(Widget("widget", n, now.plusDays(n.toLong)))

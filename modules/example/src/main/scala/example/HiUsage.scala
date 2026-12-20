@@ -20,11 +20,9 @@ import fs2.Stream
 object HiUsage extends IOApp.Simple {
 
   // A very simple data type we will read
-  final case class CountryCode(code: Option[String])
+  case class CountryCode(code: Option[String]) derives Read
   object CountryCode {
-    implicit val show: Show[CountryCode] = Show.fromToString
-
-    implicit val read: Read[CountryCode] = Read.derived
+    given Show[CountryCode] = Show.fromToString
   }
 
   // Program entry point

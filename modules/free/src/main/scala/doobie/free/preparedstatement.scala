@@ -50,7 +50,7 @@ object preparedstatement { module =>
   object PreparedStatementOp {
 
     // Given a PreparedStatement we can embed a PreparedStatementIO program in any algebra that understands embedding.
-    implicit val PreparedStatementOpEmbeddable: Embeddable[PreparedStatementOp, PreparedStatement] =
+    given PreparedStatementOpEmbeddable: Embeddable[PreparedStatementOp, PreparedStatement] =
       new Embeddable[PreparedStatementOp, PreparedStatement] {
         def embed[A](j: PreparedStatement, fa: FF[PreparedStatementOp, A]) = Embedded.PreparedStatement(j, fa)
       }
@@ -193,16 +193,16 @@ object preparedstatement { module =>
     }
 
     // Common operations for all algebras.
-    final case class Raw[A](f: PreparedStatement => A) extends PreparedStatementOp[A] {
+    case class Raw[A](f: PreparedStatement => A) extends PreparedStatementOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raw(f)
     }
-    final case class Embed[A](e: Embedded[A]) extends PreparedStatementOp[A] {
+    case class Embed[A](e: Embedded[A]) extends PreparedStatementOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.embed(e)
     }
-    final case class RaiseError[A](e: Throwable) extends PreparedStatementOp[A] {
+    case class RaiseError[A](e: Throwable) extends PreparedStatementOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raiseError(e)
     }
-    final case class HandleErrorWith[A](fa: PreparedStatementIO[A], f: Throwable => PreparedStatementIO[A])
+    case class HandleErrorWith[A](fa: PreparedStatementIO[A], f: Throwable => PreparedStatementIO[A])
       extends PreparedStatementOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.handleErrorWith(fa)(f)
     }
@@ -212,23 +212,23 @@ object preparedstatement { module =>
     case object Realtime extends PreparedStatementOp[FiniteDuration] {
       def visit[F[_]](v: Visitor[F]) = v.realTime
     }
-    final case class Suspend[A](hint: Sync.Type, thunk: () => A) extends PreparedStatementOp[A] {
+    case class Suspend[A](hint: Sync.Type, thunk: () => A) extends PreparedStatementOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.suspend(hint)(thunk())
     }
-    final case class ForceR[A, B](fa: PreparedStatementIO[A], fb: PreparedStatementIO[B]) extends PreparedStatementOp[B] {
+    case class ForceR[A, B](fa: PreparedStatementIO[A], fb: PreparedStatementIO[B]) extends PreparedStatementOp[B] {
       def visit[F[_]](v: Visitor[F]) = v.forceR(fa)(fb)
     }
-    final case class Uncancelable[A](body: Poll[PreparedStatementIO] => PreparedStatementIO[A])
+    case class Uncancelable[A](body: Poll[PreparedStatementIO] => PreparedStatementIO[A])
       extends PreparedStatementOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.uncancelable(body)
     }
-    final case class Poll1[A](poll: Any, fa: PreparedStatementIO[A]) extends PreparedStatementOp[A] {
+    case class Poll1[A](poll: Any, fa: PreparedStatementIO[A]) extends PreparedStatementOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.poll(poll, fa)
     }
     case object Canceled extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.canceled
     }
-    final case class OnCancel[A](fa: PreparedStatementIO[A], fin: PreparedStatementIO[Unit])
+    case class OnCancel[A](fa: PreparedStatementIO[A], fin: PreparedStatementIO[Unit])
       extends PreparedStatementOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.onCancel(fa, fin)
     }
@@ -237,7 +237,7 @@ object preparedstatement { module =>
     case object AddBatch extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.addBatch
     }
-    final case class AddBatch1(a: String) extends PreparedStatementOp[Unit] {
+    case class AddBatch1(a: String) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.addBatch(a)
     }
     case object Cancel extends PreparedStatementOp[Unit] {
@@ -258,28 +258,28 @@ object preparedstatement { module =>
     case object CloseOnCompletion extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.closeOnCompletion
     }
-    final case class EnquoteIdentifier(a: String, b: Boolean) extends PreparedStatementOp[String] {
+    case class EnquoteIdentifier(a: String, b: Boolean) extends PreparedStatementOp[String] {
       def visit[F[_]](v: Visitor[F]) = v.enquoteIdentifier(a, b)
     }
-    final case class EnquoteLiteral(a: String) extends PreparedStatementOp[String] {
+    case class EnquoteLiteral(a: String) extends PreparedStatementOp[String] {
       def visit[F[_]](v: Visitor[F]) = v.enquoteLiteral(a)
     }
-    final case class EnquoteNCharLiteral(a: String) extends PreparedStatementOp[String] {
+    case class EnquoteNCharLiteral(a: String) extends PreparedStatementOp[String] {
       def visit[F[_]](v: Visitor[F]) = v.enquoteNCharLiteral(a)
     }
     case object Execute extends PreparedStatementOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.execute
     }
-    final case class Execute1(a: String) extends PreparedStatementOp[Boolean] {
+    case class Execute1(a: String) extends PreparedStatementOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.execute(a)
     }
-    final case class Execute2(a: String, b: Array[Int]) extends PreparedStatementOp[Boolean] {
+    case class Execute2(a: String, b: Array[Int]) extends PreparedStatementOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.execute(a, b)
     }
-    final case class Execute3(a: String, b: Array[String]) extends PreparedStatementOp[Boolean] {
+    case class Execute3(a: String, b: Array[String]) extends PreparedStatementOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.execute(a, b)
     }
-    final case class Execute4(a: String, b: Int) extends PreparedStatementOp[Boolean] {
+    case class Execute4(a: String, b: Int) extends PreparedStatementOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.execute(a, b)
     }
     case object ExecuteBatch extends PreparedStatementOp[Array[Int]] {
@@ -291,37 +291,37 @@ object preparedstatement { module =>
     case object ExecuteLargeUpdate extends PreparedStatementOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.executeLargeUpdate
     }
-    final case class ExecuteLargeUpdate1(a: String) extends PreparedStatementOp[Long] {
+    case class ExecuteLargeUpdate1(a: String) extends PreparedStatementOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.executeLargeUpdate(a)
     }
-    final case class ExecuteLargeUpdate2(a: String, b: Array[Int]) extends PreparedStatementOp[Long] {
+    case class ExecuteLargeUpdate2(a: String, b: Array[Int]) extends PreparedStatementOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.executeLargeUpdate(a, b)
     }
-    final case class ExecuteLargeUpdate3(a: String, b: Array[String]) extends PreparedStatementOp[Long] {
+    case class ExecuteLargeUpdate3(a: String, b: Array[String]) extends PreparedStatementOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.executeLargeUpdate(a, b)
     }
-    final case class ExecuteLargeUpdate4(a: String, b: Int) extends PreparedStatementOp[Long] {
+    case class ExecuteLargeUpdate4(a: String, b: Int) extends PreparedStatementOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.executeLargeUpdate(a, b)
     }
     case object ExecuteQuery extends PreparedStatementOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.executeQuery
     }
-    final case class ExecuteQuery1(a: String) extends PreparedStatementOp[ResultSet] {
+    case class ExecuteQuery1(a: String) extends PreparedStatementOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.executeQuery(a)
     }
     case object ExecuteUpdate extends PreparedStatementOp[Int] {
       def visit[F[_]](v: Visitor[F]) = v.executeUpdate
     }
-    final case class ExecuteUpdate1(a: String) extends PreparedStatementOp[Int] {
+    case class ExecuteUpdate1(a: String) extends PreparedStatementOp[Int] {
       def visit[F[_]](v: Visitor[F]) = v.executeUpdate(a)
     }
-    final case class ExecuteUpdate2(a: String, b: Array[Int]) extends PreparedStatementOp[Int] {
+    case class ExecuteUpdate2(a: String, b: Array[Int]) extends PreparedStatementOp[Int] {
       def visit[F[_]](v: Visitor[F]) = v.executeUpdate(a, b)
     }
-    final case class ExecuteUpdate3(a: String, b: Array[String]) extends PreparedStatementOp[Int] {
+    case class ExecuteUpdate3(a: String, b: Array[String]) extends PreparedStatementOp[Int] {
       def visit[F[_]](v: Visitor[F]) = v.executeUpdate(a, b)
     }
-    final case class ExecuteUpdate4(a: String, b: Int) extends PreparedStatementOp[Int] {
+    case class ExecuteUpdate4(a: String, b: Int) extends PreparedStatementOp[Int] {
       def visit[F[_]](v: Visitor[F]) = v.executeUpdate(a, b)
     }
     case object GetConnection extends PreparedStatementOp[Connection] {
@@ -354,7 +354,7 @@ object preparedstatement { module =>
     case object GetMoreResults extends PreparedStatementOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.getMoreResults
     }
-    final case class GetMoreResults1(a: Int) extends PreparedStatementOp[Boolean] {
+    case class GetMoreResults1(a: Int) extends PreparedStatementOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.getMoreResults(a)
     }
     case object GetParameterMetaData extends PreparedStatementOp[ParameterMetaData] {
@@ -390,187 +390,187 @@ object preparedstatement { module =>
     case object IsPoolable extends PreparedStatementOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.isPoolable
     }
-    final case class IsSimpleIdentifier(a: String) extends PreparedStatementOp[Boolean] {
+    case class IsSimpleIdentifier(a: String) extends PreparedStatementOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.isSimpleIdentifier(a)
     }
-    final case class IsWrapperFor(a: Class[?]) extends PreparedStatementOp[Boolean] {
+    case class IsWrapperFor(a: Class[?]) extends PreparedStatementOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.isWrapperFor(a)
     }
-    final case class SetArray(a: Int, b: SqlArray) extends PreparedStatementOp[Unit] {
+    case class SetArray(a: Int, b: SqlArray) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setArray(a, b)
     }
-    final case class SetAsciiStream(a: Int, b: InputStream) extends PreparedStatementOp[Unit] {
+    case class SetAsciiStream(a: Int, b: InputStream) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setAsciiStream(a, b)
     }
-    final case class SetAsciiStream1(a: Int, b: InputStream, c: Int) extends PreparedStatementOp[Unit] {
+    case class SetAsciiStream1(a: Int, b: InputStream, c: Int) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setAsciiStream(a, b, c)
     }
-    final case class SetAsciiStream2(a: Int, b: InputStream, c: Long) extends PreparedStatementOp[Unit] {
+    case class SetAsciiStream2(a: Int, b: InputStream, c: Long) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setAsciiStream(a, b, c)
     }
-    final case class SetBigDecimal(a: Int, b: BigDecimal) extends PreparedStatementOp[Unit] {
+    case class SetBigDecimal(a: Int, b: BigDecimal) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setBigDecimal(a, b)
     }
-    final case class SetBinaryStream(a: Int, b: InputStream) extends PreparedStatementOp[Unit] {
+    case class SetBinaryStream(a: Int, b: InputStream) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setBinaryStream(a, b)
     }
-    final case class SetBinaryStream1(a: Int, b: InputStream, c: Int) extends PreparedStatementOp[Unit] {
+    case class SetBinaryStream1(a: Int, b: InputStream, c: Int) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setBinaryStream(a, b, c)
     }
-    final case class SetBinaryStream2(a: Int, b: InputStream, c: Long) extends PreparedStatementOp[Unit] {
+    case class SetBinaryStream2(a: Int, b: InputStream, c: Long) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setBinaryStream(a, b, c)
     }
-    final case class SetBlob(a: Int, b: Blob) extends PreparedStatementOp[Unit] {
+    case class SetBlob(a: Int, b: Blob) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setBlob(a, b)
     }
-    final case class SetBlob1(a: Int, b: InputStream) extends PreparedStatementOp[Unit] {
+    case class SetBlob1(a: Int, b: InputStream) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setBlob(a, b)
     }
-    final case class SetBlob2(a: Int, b: InputStream, c: Long) extends PreparedStatementOp[Unit] {
+    case class SetBlob2(a: Int, b: InputStream, c: Long) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setBlob(a, b, c)
     }
-    final case class SetBoolean(a: Int, b: Boolean) extends PreparedStatementOp[Unit] {
+    case class SetBoolean(a: Int, b: Boolean) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setBoolean(a, b)
     }
-    final case class SetByte(a: Int, b: Byte) extends PreparedStatementOp[Unit] {
+    case class SetByte(a: Int, b: Byte) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setByte(a, b)
     }
-    final case class SetBytes(a: Int, b: Array[Byte]) extends PreparedStatementOp[Unit] {
+    case class SetBytes(a: Int, b: Array[Byte]) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setBytes(a, b)
     }
-    final case class SetCharacterStream(a: Int, b: Reader) extends PreparedStatementOp[Unit] {
+    case class SetCharacterStream(a: Int, b: Reader) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setCharacterStream(a, b)
     }
-    final case class SetCharacterStream1(a: Int, b: Reader, c: Int) extends PreparedStatementOp[Unit] {
+    case class SetCharacterStream1(a: Int, b: Reader, c: Int) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setCharacterStream(a, b, c)
     }
-    final case class SetCharacterStream2(a: Int, b: Reader, c: Long) extends PreparedStatementOp[Unit] {
+    case class SetCharacterStream2(a: Int, b: Reader, c: Long) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setCharacterStream(a, b, c)
     }
-    final case class SetClob(a: Int, b: Clob) extends PreparedStatementOp[Unit] {
+    case class SetClob(a: Int, b: Clob) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setClob(a, b)
     }
-    final case class SetClob1(a: Int, b: Reader) extends PreparedStatementOp[Unit] {
+    case class SetClob1(a: Int, b: Reader) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setClob(a, b)
     }
-    final case class SetClob2(a: Int, b: Reader, c: Long) extends PreparedStatementOp[Unit] {
+    case class SetClob2(a: Int, b: Reader, c: Long) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setClob(a, b, c)
     }
-    final case class SetCursorName(a: String) extends PreparedStatementOp[Unit] {
+    case class SetCursorName(a: String) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setCursorName(a)
     }
-    final case class SetDate(a: Int, b: Date) extends PreparedStatementOp[Unit] {
+    case class SetDate(a: Int, b: Date) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setDate(a, b)
     }
-    final case class SetDate1(a: Int, b: Date, c: Calendar) extends PreparedStatementOp[Unit] {
+    case class SetDate1(a: Int, b: Date, c: Calendar) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setDate(a, b, c)
     }
-    final case class SetDouble(a: Int, b: Double) extends PreparedStatementOp[Unit] {
+    case class SetDouble(a: Int, b: Double) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setDouble(a, b)
     }
-    final case class SetEscapeProcessing(a: Boolean) extends PreparedStatementOp[Unit] {
+    case class SetEscapeProcessing(a: Boolean) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setEscapeProcessing(a)
     }
-    final case class SetFetchDirection(a: Int) extends PreparedStatementOp[Unit] {
+    case class SetFetchDirection(a: Int) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setFetchDirection(a)
     }
-    final case class SetFetchSize(a: Int) extends PreparedStatementOp[Unit] {
+    case class SetFetchSize(a: Int) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setFetchSize(a)
     }
-    final case class SetFloat(a: Int, b: Float) extends PreparedStatementOp[Unit] {
+    case class SetFloat(a: Int, b: Float) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setFloat(a, b)
     }
-    final case class SetInt(a: Int, b: Int) extends PreparedStatementOp[Unit] {
+    case class SetInt(a: Int, b: Int) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setInt(a, b)
     }
-    final case class SetLargeMaxRows(a: Long) extends PreparedStatementOp[Unit] {
+    case class SetLargeMaxRows(a: Long) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setLargeMaxRows(a)
     }
-    final case class SetLong(a: Int, b: Long) extends PreparedStatementOp[Unit] {
+    case class SetLong(a: Int, b: Long) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setLong(a, b)
     }
-    final case class SetMaxFieldSize(a: Int) extends PreparedStatementOp[Unit] {
+    case class SetMaxFieldSize(a: Int) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setMaxFieldSize(a)
     }
-    final case class SetMaxRows(a: Int) extends PreparedStatementOp[Unit] {
+    case class SetMaxRows(a: Int) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setMaxRows(a)
     }
-    final case class SetNCharacterStream(a: Int, b: Reader) extends PreparedStatementOp[Unit] {
+    case class SetNCharacterStream(a: Int, b: Reader) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setNCharacterStream(a, b)
     }
-    final case class SetNCharacterStream1(a: Int, b: Reader, c: Long) extends PreparedStatementOp[Unit] {
+    case class SetNCharacterStream1(a: Int, b: Reader, c: Long) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setNCharacterStream(a, b, c)
     }
-    final case class SetNClob(a: Int, b: NClob) extends PreparedStatementOp[Unit] {
+    case class SetNClob(a: Int, b: NClob) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setNClob(a, b)
     }
-    final case class SetNClob1(a: Int, b: Reader) extends PreparedStatementOp[Unit] {
+    case class SetNClob1(a: Int, b: Reader) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setNClob(a, b)
     }
-    final case class SetNClob2(a: Int, b: Reader, c: Long) extends PreparedStatementOp[Unit] {
+    case class SetNClob2(a: Int, b: Reader, c: Long) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setNClob(a, b, c)
     }
-    final case class SetNString(a: Int, b: String) extends PreparedStatementOp[Unit] {
+    case class SetNString(a: Int, b: String) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setNString(a, b)
     }
-    final case class SetNull(a: Int, b: Int) extends PreparedStatementOp[Unit] {
+    case class SetNull(a: Int, b: Int) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setNull(a, b)
     }
-    final case class SetNull1(a: Int, b: Int, c: String) extends PreparedStatementOp[Unit] {
+    case class SetNull1(a: Int, b: Int, c: String) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setNull(a, b, c)
     }
-    final case class SetObject(a: Int, b: AnyRef) extends PreparedStatementOp[Unit] {
+    case class SetObject(a: Int, b: AnyRef) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setObject(a, b)
     }
-    final case class SetObject1(a: Int, b: AnyRef, c: Int) extends PreparedStatementOp[Unit] {
+    case class SetObject1(a: Int, b: AnyRef, c: Int) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setObject(a, b, c)
     }
-    final case class SetObject2(a: Int, b: AnyRef, c: Int, d: Int) extends PreparedStatementOp[Unit] {
+    case class SetObject2(a: Int, b: AnyRef, c: Int, d: Int) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setObject(a, b, c, d)
     }
-    final case class SetObject3(a: Int, b: AnyRef, c: SQLType) extends PreparedStatementOp[Unit] {
+    case class SetObject3(a: Int, b: AnyRef, c: SQLType) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setObject(a, b, c)
     }
-    final case class SetObject4(a: Int, b: AnyRef, c: SQLType, d: Int) extends PreparedStatementOp[Unit] {
+    case class SetObject4(a: Int, b: AnyRef, c: SQLType, d: Int) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setObject(a, b, c, d)
     }
-    final case class SetPoolable(a: Boolean) extends PreparedStatementOp[Unit] {
+    case class SetPoolable(a: Boolean) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setPoolable(a)
     }
-    final case class SetQueryTimeout(a: Int) extends PreparedStatementOp[Unit] {
+    case class SetQueryTimeout(a: Int) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setQueryTimeout(a)
     }
-    final case class SetRef(a: Int, b: Ref) extends PreparedStatementOp[Unit] {
+    case class SetRef(a: Int, b: Ref) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setRef(a, b)
     }
-    final case class SetRowId(a: Int, b: RowId) extends PreparedStatementOp[Unit] {
+    case class SetRowId(a: Int, b: RowId) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setRowId(a, b)
     }
-    final case class SetSQLXML(a: Int, b: SQLXML) extends PreparedStatementOp[Unit] {
+    case class SetSQLXML(a: Int, b: SQLXML) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setSQLXML(a, b)
     }
-    final case class SetShort(a: Int, b: Short) extends PreparedStatementOp[Unit] {
+    case class SetShort(a: Int, b: Short) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setShort(a, b)
     }
-    final case class SetString(a: Int, b: String) extends PreparedStatementOp[Unit] {
+    case class SetString(a: Int, b: String) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setString(a, b)
     }
-    final case class SetTime(a: Int, b: Time) extends PreparedStatementOp[Unit] {
+    case class SetTime(a: Int, b: Time) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setTime(a, b)
     }
-    final case class SetTime1(a: Int, b: Time, c: Calendar) extends PreparedStatementOp[Unit] {
+    case class SetTime1(a: Int, b: Time, c: Calendar) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setTime(a, b, c)
     }
-    final case class SetTimestamp(a: Int, b: Timestamp) extends PreparedStatementOp[Unit] {
+    case class SetTimestamp(a: Int, b: Timestamp) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setTimestamp(a, b)
     }
-    final case class SetTimestamp1(a: Int, b: Timestamp, c: Calendar) extends PreparedStatementOp[Unit] {
+    case class SetTimestamp1(a: Int, b: Timestamp, c: Calendar) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setTimestamp(a, b, c)
     }
-    final case class SetURL(a: Int, b: URL) extends PreparedStatementOp[Unit] {
+    case class SetURL(a: Int, b: URL) extends PreparedStatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setURL(a, b)
     }
-    final case class Unwrap[T](a: Class[T]) extends PreparedStatementOp[T] {
+    case class Unwrap[T](a: Class[T]) extends PreparedStatementOp[T] {
       def visit[F[_]](v: Visitor[F]) = v.unwrap(a)
     }
 
@@ -581,7 +581,7 @@ object preparedstatement { module =>
   val unit: PreparedStatementIO[Unit] = FF.pure[PreparedStatementOp, Unit](())
   def pure[A](a: A): PreparedStatementIO[A] = FF.pure[PreparedStatementOp, A](a)
   def raw[A](f: PreparedStatement => A): PreparedStatementIO[A] = FF.liftF(Raw(f))
-  def embed[F[_], J, A](j: J, fa: FF[F, A])(implicit ev: Embeddable[F, J]): FF[PreparedStatementOp, A] =
+  def embed[F[_], J, A](j: J, fa: FF[F, A])(using ev: Embeddable[F, J]): FF[PreparedStatementOp, A] =
     FF.liftF(Embed(ev.embed(j, fa)))
   def raiseError[A](err: Throwable): PreparedStatementIO[A] = FF.liftF[PreparedStatementOp, A](RaiseError(err))
   def handleErrorWith[A](fa: PreparedStatementIO[A])(f: Throwable => PreparedStatementIO[A]): PreparedStatementIO[A] =
@@ -720,7 +720,7 @@ object preparedstatement { module =>
   private val monad = FF.catsFreeMonadForFree[PreparedStatementOp]
 
   // Typeclass instances for PreparedStatementIO
-  implicit val SyncPreparedStatementIO: Sync[PreparedStatementIO] =
+  given SyncPreparedStatementIO: Sync[PreparedStatementIO] =
     new Sync[PreparedStatementIO] {
       override val rootCancelScope = CancelScope.Cancelable
       override def pure[A](x: A): PreparedStatementIO[A] = monad.pure(x)
@@ -745,7 +745,7 @@ object preparedstatement { module =>
         module.onCancel(fa, fin)
     }
 
-  implicit def MonoidPreparedStatementIO[A](implicit M: Monoid[A]): Monoid[PreparedStatementIO[A]] =
+  given MonoidPreparedStatementIO[A](using M: Monoid[A]): Monoid[PreparedStatementIO[A]] =
     new Monoid[PreparedStatementIO[A]] {
       override val empty = monad.pure(M.empty)
       override def combine(x: PreparedStatementIO[A], y: PreparedStatementIO[A]) =

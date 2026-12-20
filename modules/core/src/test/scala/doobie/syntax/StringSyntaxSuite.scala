@@ -34,7 +34,7 @@ object StringSyntaxSuite extends ZIOSpecDefault {
       assertTrue(q.sql == "foo bar ?")
     },
     test("sql interpolator should support product params") {
-      implicit val write: Write[(Int, String)] = (Write[Int], Write[String]).tupled
+      given Write[(Int, String)] = (Write[Int], Write[String]).tupled
 
       val a = (1, "two")
       val q = fr0"foo bar $a".query[Int]

@@ -14,7 +14,7 @@ import zio.test.assertTrue
 
 import scala.annotation.nowarn
 
-@nowarn("msg=.*local method foo.*")
+@nowarn("msg=unused local definition")
 object MetaSuite extends H2DatabaseSpec {
 
   override val spec = suite("Meta")(
@@ -45,7 +45,7 @@ object MetaSuite extends H2DatabaseSpec {
 
   case class Foo(str: String)
   object Foo {
-    implicit val meta: Meta[Foo] = Meta[String].tiemap { s =>
+    given Meta[Foo] = Meta[String].tiemap { s =>
       Either.cond(s.nonEmpty, Foo(s), "may not be empty")
     }(_.str)
   }

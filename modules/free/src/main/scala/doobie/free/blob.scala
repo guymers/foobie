@@ -31,7 +31,7 @@ object blob { module =>
   object BlobOp {
 
     // Given a Blob we can embed a BlobIO program in any algebra that understands embedding.
-    implicit val BlobOpEmbeddable: Embeddable[BlobOp, Blob] =
+    given BlobOpEmbeddable: Embeddable[BlobOp, Blob] =
       new Embeddable[BlobOp, Blob] {
         def embed[A](j: Blob, fa: FF[BlobOp, A]) = Embedded.Blob(j, fa)
       }
@@ -72,16 +72,16 @@ object blob { module =>
     }
 
     // Common operations for all algebras.
-    final case class Raw[A](f: Blob => A) extends BlobOp[A] {
+    case class Raw[A](f: Blob => A) extends BlobOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raw(f)
     }
-    final case class Embed[A](e: Embedded[A]) extends BlobOp[A] {
+    case class Embed[A](e: Embedded[A]) extends BlobOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.embed(e)
     }
-    final case class RaiseError[A](e: Throwable) extends BlobOp[A] {
+    case class RaiseError[A](e: Throwable) extends BlobOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raiseError(e)
     }
-    final case class HandleErrorWith[A](fa: BlobIO[A], f: Throwable => BlobIO[A]) extends BlobOp[A] {
+    case class HandleErrorWith[A](fa: BlobIO[A], f: Throwable => BlobIO[A]) extends BlobOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.handleErrorWith(fa)(f)
     }
     case object Monotonic extends BlobOp[FiniteDuration] {
@@ -90,22 +90,22 @@ object blob { module =>
     case object Realtime extends BlobOp[FiniteDuration] {
       def visit[F[_]](v: Visitor[F]) = v.realTime
     }
-    final case class Suspend[A](hint: Sync.Type, thunk: () => A) extends BlobOp[A] {
+    case class Suspend[A](hint: Sync.Type, thunk: () => A) extends BlobOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.suspend(hint)(thunk())
     }
-    final case class ForceR[A, B](fa: BlobIO[A], fb: BlobIO[B]) extends BlobOp[B] {
+    case class ForceR[A, B](fa: BlobIO[A], fb: BlobIO[B]) extends BlobOp[B] {
       def visit[F[_]](v: Visitor[F]) = v.forceR(fa)(fb)
     }
-    final case class Uncancelable[A](body: Poll[BlobIO] => BlobIO[A]) extends BlobOp[A] {
+    case class Uncancelable[A](body: Poll[BlobIO] => BlobIO[A]) extends BlobOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.uncancelable(body)
     }
-    final case class Poll1[A](poll: Any, fa: BlobIO[A]) extends BlobOp[A] {
+    case class Poll1[A](poll: Any, fa: BlobIO[A]) extends BlobOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.poll(poll, fa)
     }
     case object Canceled extends BlobOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.canceled
     }
-    final case class OnCancel[A](fa: BlobIO[A], fin: BlobIO[Unit]) extends BlobOp[A] {
+    case class OnCancel[A](fa: BlobIO[A], fin: BlobIO[Unit]) extends BlobOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.onCancel(fa, fin)
     }
 
@@ -116,31 +116,31 @@ object blob { module =>
     case object GetBinaryStream extends BlobOp[InputStream] {
       def visit[F[_]](v: Visitor[F]) = v.getBinaryStream
     }
-    final case class GetBinaryStream1(a: Long, b: Long) extends BlobOp[InputStream] {
+    case class GetBinaryStream1(a: Long, b: Long) extends BlobOp[InputStream] {
       def visit[F[_]](v: Visitor[F]) = v.getBinaryStream(a, b)
     }
-    final case class GetBytes(a: Long, b: Int) extends BlobOp[Array[Byte]] {
+    case class GetBytes(a: Long, b: Int) extends BlobOp[Array[Byte]] {
       def visit[F[_]](v: Visitor[F]) = v.getBytes(a, b)
     }
     case object Length extends BlobOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.length
     }
-    final case class Position(a: Array[Byte], b: Long) extends BlobOp[Long] {
+    case class Position(a: Array[Byte], b: Long) extends BlobOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.position(a, b)
     }
-    final case class Position1(a: Blob, b: Long) extends BlobOp[Long] {
+    case class Position1(a: Blob, b: Long) extends BlobOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.position(a, b)
     }
-    final case class SetBinaryStream(a: Long) extends BlobOp[OutputStream] {
+    case class SetBinaryStream(a: Long) extends BlobOp[OutputStream] {
       def visit[F[_]](v: Visitor[F]) = v.setBinaryStream(a)
     }
-    final case class SetBytes(a: Long, b: Array[Byte]) extends BlobOp[Int] {
+    case class SetBytes(a: Long, b: Array[Byte]) extends BlobOp[Int] {
       def visit[F[_]](v: Visitor[F]) = v.setBytes(a, b)
     }
-    final case class SetBytes1(a: Long, b: Array[Byte], c: Int, d: Int) extends BlobOp[Int] {
+    case class SetBytes1(a: Long, b: Array[Byte], c: Int, d: Int) extends BlobOp[Int] {
       def visit[F[_]](v: Visitor[F]) = v.setBytes(a, b, c, d)
     }
-    final case class Truncate(a: Long) extends BlobOp[Unit] {
+    case class Truncate(a: Long) extends BlobOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.truncate(a)
     }
 
@@ -151,7 +151,7 @@ object blob { module =>
   val unit: BlobIO[Unit] = FF.pure[BlobOp, Unit](())
   def pure[A](a: A): BlobIO[A] = FF.pure[BlobOp, A](a)
   def raw[A](f: Blob => A): BlobIO[A] = FF.liftF(Raw(f))
-  def embed[F[_], J, A](j: J, fa: FF[F, A])(implicit ev: Embeddable[F, J]): FF[BlobOp, A] =
+  def embed[F[_], J, A](j: J, fa: FF[F, A])(using ev: Embeddable[F, J]): FF[BlobOp, A] =
     FF.liftF(Embed(ev.embed(j, fa)))
   def raiseError[A](err: Throwable): BlobIO[A] = FF.liftF[BlobOp, A](RaiseError(err))
   def handleErrorWith[A](fa: BlobIO[A])(f: Throwable => BlobIO[A]): BlobIO[A] =
@@ -184,7 +184,7 @@ object blob { module =>
   private val monad = FF.catsFreeMonadForFree[BlobOp]
 
   // Typeclass instances for BlobIO
-  implicit val SyncBlobIO: Sync[BlobIO] =
+  given SyncBlobIO: Sync[BlobIO] =
     new Sync[BlobIO] {
       override val rootCancelScope = CancelScope.Cancelable
       override def pure[A](x: A): BlobIO[A] = monad.pure(x)
@@ -203,7 +203,7 @@ object blob { module =>
       override def onCancel[A](fa: BlobIO[A], fin: BlobIO[Unit]): BlobIO[A] = module.onCancel(fa, fin)
     }
 
-  implicit def MonoidBlobIO[A](implicit M: Monoid[A]): Monoid[BlobIO[A]] =
+  given MonoidBlobIO[A](using M: Monoid[A]): Monoid[BlobIO[A]] =
     new Monoid[BlobIO[A]] {
       override val empty = monad.pure(M.empty)
       override def combine(x: BlobIO[A], y: BlobIO[A]) =

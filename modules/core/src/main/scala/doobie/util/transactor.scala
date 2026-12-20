@@ -30,7 +30,7 @@ import scala.concurrent.ExecutionContext
 object transactor {
 
   /** @group Type Aliases */
-  type Interpreter[M[_]] = ConnectionOp ~> Kleisli[M, Connection, *]
+  type Interpreter[M[_]] = ConnectionOp ~> ([X] =>> Kleisli[M, Connection, X])
 
   /**
    * Data type representing the common setup, error-handling, and cleanup
@@ -46,7 +46,7 @@ object transactor {
    *   a program to run in all cases (finally)
    * @group Data Types
    */
-  final case class Strategy(
+  case class Strategy(
     before: ConnectionIO[Unit],
     after: ConnectionIO[Unit],
     oops: ConnectionIO[Unit],
@@ -128,7 +128,7 @@ object transactor {
      * value (changing the timeout on a connection pool, for example). This can
      * be the basis for constructing a configuration language for a specific
      * kernel type `A`, whose operations can be added to compatible
-     * `Transactor`s via implicit conversion.
+     * `Transactor`s via extension methods.
      * @group Configuration
      */
     def configure[B](f: A => M[B]): M[B] =
@@ -141,8 +141,8 @@ object transactor {
      * unsupported or undesired.
      * @group Natural Transformations
      */
-    def rawExec(implicit ev: MonadCancelThrow[M]): Kleisli[M, Connection, *] ~> M =
-      new (Kleisli[M, Connection, *] ~> M) {
+    def rawExec(using MonadCancelThrow[M]): ([X] =>> Kleisli[M, Connection, X]) ~> M =
+      new (([X] =>> Kleisli[M, Connection, X]) ~> M) {
         def apply[T](k: Kleisli[M, Connection, T]): M[T] = connect(kernel).use(k.run)
       }
 
@@ -152,8 +152,8 @@ object transactor {
      * program in `M`.
      * @group Natural Transformations
      */
-    def exec(implicit ev: MonadCancelThrow[M]): Kleisli[M, Connection, *] ~> M =
-      new (Kleisli[M, Connection, *] ~> M) {
+    def exec(using MonadCancelThrow[M]): ([X] =>> Kleisli[M, Connection, X]) ~> M =
+      new (([X] =>> Kleisli[M, Connection, X]) ~> M) {
         def apply[T](ka: Kleisli[M, Connection, T]): M[T] =
           connect(kernel).use { conn =>
             strategy.resource.mapK(run(conn)).use { _ =>
@@ -169,7 +169,7 @@ object transactor {
      * unsupported or undesired.
      * @group Natural Transformations
      */
-    def rawTrans(implicit ev: MonadCancelThrow[M]): ConnectionIO ~> M =
+    def rawTrans(using MonadCancelThrow[M]): ConnectionIO ~> M =
       new (ConnectionIO ~> M) {
         def apply[T](f: ConnectionIO[T]): M[T] =
           connect(kernel).use { conn =>
@@ -184,7 +184,7 @@ object transactor {
      * most common way to run a doobie program.
      * @group Natural Transformations
      */
-    def trans(implicit ev: MonadCancelThrow[M]): ConnectionIO ~> M =
+    def trans(using MonadCancelThrow[M]): ConnectionIO ~> M =
       new (ConnectionIO ~> M) {
         def apply[T](f: ConnectionIO[T]): M[T] =
           connect(kernel).use { conn =>
@@ -192,51 +192,53 @@ object transactor {
           }
       }
 
-    def rawTransP(implicit ev: MonadCancelThrow[M]): Stream[ConnectionIO, *] ~> Stream[M, *] =
-      new (Stream[ConnectionIO, *] ~> Stream[M, *]) {
+    def rawTransP(using MonadCancelThrow[M]): ([X] =>> Stream[ConnectionIO, X]) ~> ([X] =>> Stream[M, X]) =
+      new (([X] =>> Stream[ConnectionIO, X]) ~> ([X] =>> Stream[M, X])) {
         def apply[T](s: Stream[ConnectionIO, T]) =
           Stream.resource(connect(kernel)).flatMap { conn =>
             s.translate(run(conn))
           }.scope
       }
 
-    def transP(implicit ev: MonadCancelThrow[M]): Stream[ConnectionIO, *] ~> Stream[M, *] =
-      new (Stream[ConnectionIO, *] ~> Stream[M, *]) {
+    def transP(using MonadCancelThrow[M]): ([X] =>> Stream[ConnectionIO, X]) ~> ([X] =>> Stream[M, X]) =
+      new (([X] =>> Stream[ConnectionIO, X]) ~> ([X] =>> Stream[M, X])) {
         def apply[T](s: Stream[ConnectionIO, T]) =
           Stream.resource(connect(kernel)).flatMap { c =>
             Stream.resource(strategy.resource).flatMap(_ => s).translate(run(c))
           }.scope
       }
 
-    def rawTransPK[I](implicit
-      ev: MonadCancelThrow[M],
-    ): Stream[Kleisli[ConnectionIO, I, *], *] ~> Stream[Kleisli[M, I, *], *] =
-      new (Stream[Kleisli[ConnectionIO, I, *], *] ~> Stream[Kleisli[M, I, *], *]) {
-        def apply[T](s: Stream[Kleisli[ConnectionIO, I, *], T]) =
+    def rawTransPK[I](using
+      MonadCancelThrow[M],
+    ): ([T] =>> Stream[[X] =>> Kleisli[ConnectionIO, I, X], T]) ~> ([T] =>> Stream[[X] =>> Kleisli[M, I, X], T]) =
+      new (([T] =>> Stream[[X] =>> Kleisli[ConnectionIO, I, X], T]) ~> ([T] =>> Stream[[X] =>> Kleisli[M, I, X], T])) {
+        def apply[T](s: Stream[[X] =>> Kleisli[ConnectionIO, I, X], T]) =
           Stream.resource(connect(kernel)).translate(Kleisli.liftK[M, I]).flatMap { c =>
             s.translate(runKleisli[I](c))
           }.scope
       }
 
-    def transPK[I](implicit
-      ev: MonadCancelThrow[M],
-    ): Stream[Kleisli[ConnectionIO, I, *], *] ~> Stream[Kleisli[M, I, *], *] =
-      new (Stream[Kleisli[ConnectionIO, I, *], *] ~> Stream[Kleisli[M, I, *], *]) {
-        def apply[T](s: Stream[Kleisli[ConnectionIO, I, *], T]) =
+    def transPK[I](using
+      MonadCancelThrow[M],
+    ): ([T] =>> Stream[[X] =>> Kleisli[ConnectionIO, I, X], T]) ~> ([T] =>> Stream[[X] =>> Kleisli[M, I, X], T]) =
+      new (([T] =>> Stream[[X] =>> Kleisli[ConnectionIO, I, X], T]) ~> ([T] =>> Stream[[X] =>> Kleisli[M, I, X], T])) {
+        def apply[T](s: Stream[[X] =>> Kleisli[ConnectionIO, I, X], T]) =
           Stream.resource(connect(kernel)).translate(Kleisli.liftK[M, I]).flatMap { c =>
             Stream.resource(strategy.resource.mapK(Kleisli.liftK[ConnectionIO, I])).flatMap(_ => s)
               .translate(runKleisli[I](c))
           }.scope
       }
 
-    private def run(c: Connection)(implicit ev: Monad[M]): ConnectionIO ~> M =
+    private def run(c: Connection)(using Monad[M]): ConnectionIO ~> M =
       new (ConnectionIO ~> M) {
         def apply[T](f: ConnectionIO[T]) =
           f.foldMap(interpret).run(c)
       }
 
-    private def runKleisli[B](c: Connection)(implicit ev: Monad[M]): Kleisli[ConnectionIO, B, *] ~> Kleisli[M, B, *] =
-      new (Kleisli[ConnectionIO, B, *] ~> Kleisli[M, B, *]) {
+    private def runKleisli[B](c: Connection)(using
+      Monad[M],
+    ): ([X] =>> Kleisli[ConnectionIO, B, X]) ~> ([X] =>> Kleisli[M, B, X]) =
+      new (([X] =>> Kleisli[ConnectionIO, B, X]) ~> ([X] =>> Kleisli[M, B, X])) {
         def apply[T](f: Kleisli[ConnectionIO, B, T]) =
           Kleisli(f.run(_).foldMap(interpret).run(c))
       }
@@ -258,12 +260,12 @@ object transactor {
     /*
      * Convert the effect type of this transactor from M to M0
      */
-    def mapK[M0[_]](fk: M ~> M0)(implicit ev1: MonadCancelThrow[M], ev2: MonadCancelThrow[M0]): Transactor.Aux[M0, A] =
+    def mapK[M0[_]](fk: M ~> M0)(using MonadCancelThrow[M], MonadCancelThrow[M0]): Transactor.Aux[M0, A] =
       Transactor[M0, A](
         kernel,
         connect.andThen(_.mapK(fk)),
         interpret.andThen(
-          new (Kleisli[M, Connection, *] ~> Kleisli[M0, Connection, *]) {
+          new (([X] =>> Kleisli[M, Connection, X]) ~> ([X] =>> Kleisli[M0, Connection, X])) {
             def apply[T](f: Kleisli[M, Connection, T]) = f.mapK(fk)
           },
         ),
@@ -330,7 +332,7 @@ object transactor {
         def apply[A <: DataSource](
           dataSource: A,
           connectEC: ExecutionContext,
-        )(implicit ev: Async[M]): Transactor.Aux[M, A] = {
+        )(using ev: Async[M]): Transactor.Aux[M, A] = {
           val connect = (dataSource: A) => {
             Resource.fromAutoCloseable(ev.evalOn(ev.delay(dataSource.getConnection()), connectEC))
           }
@@ -350,7 +352,7 @@ object transactor {
     def fromConnection[M[_]]: FromConnectionUnapplied[M] = new FromConnectionUnapplied[M]
 
     class FromConnectionUnapplied[M[_]] {
-      def apply(connection: Connection)(implicit sync: Sync[M]): Transactor.Aux[M, Connection] = {
+      def apply(connection: Connection)(using Sync[M]): Transactor.Aux[M, Connection] = {
         val connect = (c: Connection) => Resource.pure[M, Connection](c)
         val interp = KleisliInterpreter[M].ConnectionInterpreter
         Transactor(connection, connect, interp, Strategy.default)
@@ -379,7 +381,7 @@ object transactor {
         driver: String,
         conn: () => Connection,
         strategy: Strategy,
-      )(implicit ev: Sync[M]): Transactor.Aux[M, Unit] =
+      )(using ev: Sync[M]): Transactor.Aux[M, Unit] =
         Transactor(
           (),
           _ => Resource.fromAutoCloseable(ev.blocking { Class.forName(driver); conn() }),
@@ -395,7 +397,7 @@ object transactor {
        * @param url
        *   a connection URL, specific to your driver
        */
-      def apply(driver: String, url: String)(implicit ev: Sync[M]): Transactor.Aux[M, Unit] =
+      def apply(driver: String, url: String)(using Sync[M]): Transactor.Aux[M, Unit] =
         create(driver, () => DriverManager.getConnection(url), Strategy.default)
 
       /**
@@ -415,7 +417,7 @@ object transactor {
         url: String,
         user: String,
         pass: String,
-      )(implicit ev: Sync[M]): Transactor.Aux[M, Unit] =
+      )(using Sync[M]): Transactor.Aux[M, Unit] =
         create(driver, () => DriverManager.getConnection(url, user, pass), Strategy.default)
 
       /**
@@ -433,7 +435,7 @@ object transactor {
         driver: String,
         url: String,
         info: java.util.Properties,
-      )(implicit ev: Sync[M]): Transactor.Aux[M, Unit] =
+      )(using Sync[M]): Transactor.Aux[M, Unit] =
         create(driver, () => DriverManager.getConnection(url, info), Strategy.default)
 
     }

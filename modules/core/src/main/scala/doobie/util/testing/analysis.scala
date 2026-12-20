@@ -27,14 +27,14 @@ trait UnsafeRun[F[_]] {
  */
 trait CheckerBase[M[_]] {
   // Effect type, required instances
-  implicit def M: Sync[M]
-  implicit def U: UnsafeRun[M]
+  given M: Sync[M]
+  given U: UnsafeRun[M]
   def transactor: Transactor[M]
   def colors: Colors = Colors.Ansi
 }
 
 /** Common data for all query-like types. */
-final case class AnalysisArgs(
+case class AnalysisArgs(
   typeName: String,
   pos: Option[Pos],
   sql: String,
@@ -56,7 +56,7 @@ final case class AnalysisArgs(
 }
 
 /** Information from [[doobie.util.analysis.Analysis]], prepared for output. */
-final case class AnalysisReport(
+case class AnalysisReport(
   header: String,
   sql: Block,
   items: List[AnalysisReport.Item],
@@ -65,7 +65,7 @@ final case class AnalysisReport(
 }
 
 object AnalysisReport {
-  final case class Item(description: String, error: Option[Block])
+  case class Item(description: String, error: Option[Block])
 }
 
 /** Typeclass for query-like objects. */
@@ -74,9 +74,9 @@ trait Analyzable[T] {
 }
 
 object Analyzable {
-  def apply[T](implicit ev: Analyzable[T]): Analyzable[T] = ev
+  def apply[T](using ev: Analyzable[T]): Analyzable[T] = ev
 
-  def unpack[T](t: T)(implicit T: Analyzable[T]): AnalysisArgs =
+  def unpack[T](t: T)(using T: Analyzable[T]): AnalysisArgs =
     T.unpack(t)
 
   def instance[T](
@@ -86,7 +86,7 @@ object Analyzable {
       def unpack(t: T) = impl(t)
     }
 
-  implicit def analyzableQuery[A: TypeName, B: TypeName]: Analyzable[Query[A, B]] =
+  given analyzableQuery[A: TypeName, B: TypeName]: Analyzable[Query[A, B]] =
     instance { q =>
       AnalysisArgs(
         s"Query[${typeName[A]}, ${typeName[B]}]",
@@ -96,7 +96,7 @@ object Analyzable {
       )
     }
 
-  implicit def analyzableQuery0[A: TypeName]: Analyzable[Query0[A]] =
+  given analyzableQuery0[A: TypeName]: Analyzable[Query0[A]] =
     instance { q =>
       AnalysisArgs(
         s"Query0[${typeName[A]}]",
@@ -106,7 +106,7 @@ object Analyzable {
       )
     }
 
-  implicit def analyzableUpdate[A: TypeName]: Analyzable[Update[A]] =
+  given analyzableUpdate[A: TypeName]: Analyzable[Update[A]] =
     instance { q =>
       AnalysisArgs(
         s"Update[${typeName[A]}]",
@@ -116,7 +116,7 @@ object Analyzable {
       )
     }
 
-  implicit val analyzableUpdate0: Analyzable[Update0] =
+  given analyzableUpdate0: Analyzable[Update0] =
     instance { q =>
       AnalysisArgs(
         s"Update0",

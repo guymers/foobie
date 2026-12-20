@@ -34,10 +34,7 @@ trait CheckerChecks[M[_]] extends FunSuite with Checker[M] {
 }
 
 object CheckerChecks {
-  final case class Foo(x: Int)
-  object Foo {
-    implicit val read: Read[Foo] = Read.derived
-  }
+  case class Foo(x: Int) derives Read
 }
 
 class IOCheckerCheck extends CheckerChecks[IO] with IOChecker {}

@@ -14,18 +14,15 @@ import zoobie.DatabaseError
 import zoobie.Transactor
 import zoobie.postgres.PostgreSQLConnectionConfig
 
-abstract class PostgresDatabaseSpec extends ZIOSpec[Transactor] { self =>
+abstract class PostgresDatabaseSpec extends ZIOSpec[Transactor] {
 
-  def transact[A](io: ConnectionIO[A]): ZIO[Transactor, DatabaseError, A] = {
-    ZIO.serviceWithZIO[Transactor](_.run(io))
+  extension [A](io: ConnectionIO[A]) {
+    def transact: ZIO[Transactor, DatabaseError, A] =
+      ZIO.serviceWithZIO[Transactor](_.run(io))
   }
 
   def transactStream[A](s: Stream[ConnectionIO, A]): ZStream[Transactor, DatabaseError, A] = {
     ZStream.serviceWithStream[Transactor](_.stream(s))
-  }
-
-  implicit class ConnectionIOExtension[A](c: ConnectionIO[A]) {
-    def transact: ZIO[Transactor, DatabaseError, A] = self.transact(c)
   }
 
   override val bootstrap = PostgresDatabaseSpec.layer

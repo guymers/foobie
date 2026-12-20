@@ -15,10 +15,10 @@ import io.circe.syntax.*
 object Instances {
 
   trait JsonbInstances {
-    implicit val jsonbPut: Put[Json] =
+    given jsonbPut: Put[Json] =
       doobie.postgres.instances.json.jsonbPutFromString(_.noSpaces)
 
-    implicit val jsonbGet: Get[Json] =
+    given jsonbGet: Get[Json] =
       doobie.postgres.instances.json.jsonbGetFromString(parse(_).leftMap(_.show))
 
     def pgEncoderPutT[A: Encoder]: Put[A] =
@@ -36,10 +36,10 @@ object Instances {
   }
 
   trait JsonInstances {
-    implicit val jsonPut: Put[Json] =
+    given jsonPut: Put[Json] =
       doobie.postgres.instances.json.jsonPutFromString(_.noSpaces)
 
-    implicit val jsonGet: Get[Json] =
+    given jsonGet: Get[Json] =
       doobie.postgres.instances.json.jsonGetFromString(parse(_).leftMap(_.show))
 
     def pgEncoderPutT[A: Encoder]: Put[A] =

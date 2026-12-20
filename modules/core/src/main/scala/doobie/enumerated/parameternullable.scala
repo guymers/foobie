@@ -12,7 +12,11 @@ import doobie.util.invariant.*
 import java.sql.ParameterMetaData.*
 
 /** @group Types */
-sealed abstract class ParameterNullable(val toInt: Int) extends Product with Serializable {
+enum ParameterNullable(val toInt: Int) {
+  case NoNulls extends ParameterNullable(parameterNoNulls)
+  case Nullable extends ParameterNullable(parameterNullable)
+  case NullableUnknown extends ParameterNullable(parameterNullableUnknown)
+
   def toNullability: Nullability =
     Nullability.fromParameterNullable(this)
 }
@@ -20,20 +24,11 @@ sealed abstract class ParameterNullable(val toInt: Int) extends Product with Ser
 /** @group Modules */
 object ParameterNullable {
 
-  /** @group Values */
-  case object NoNulls extends ParameterNullable(parameterNoNulls)
-
-  /** @group Values */
-  case object Nullable extends ParameterNullable(parameterNullable)
-
-  /** @group Values */
-  case object NullableUnknown extends ParameterNullable(parameterNullableUnknown)
-
   def fromInt(n: Int): Option[ParameterNullable] =
     Some(n) collect {
-      case NoNulls.toInt => NoNulls
-      case Nullable.toInt => Nullable
-      case NullableUnknown.toInt => NullableUnknown
+      case `parameterNoNulls` => NoNulls
+      case `parameterNullable` => Nullable
+      case `parameterNullableUnknown` => NullableUnknown
     }
 
   def fromNullability(n: Nullability): ParameterNullable =
@@ -43,10 +38,10 @@ object ParameterNullable {
       case Nullability.NullableUnknown => NullableUnknown
     }
 
-  def fromIntF[F[_]](n: Int)(implicit AE: ApplicativeError[F, Throwable]): F[ParameterNullable] =
+  def fromIntF[F[_]](n: Int)(using ApplicativeError[F, Throwable]): F[ParameterNullable] =
     ApplicativeError.liftFromOption(fromInt(n), InvalidOrdinal[ParameterNullable](n))
 
-  implicit val EqParameterNullable: Eq[ParameterNullable] =
+  given EqParameterNullable: Eq[ParameterNullable] =
     Eq.by(_.toInt)
 
 }

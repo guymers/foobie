@@ -27,7 +27,7 @@ private[zoobie] object JdbcConnection {
   def connect[C <: Connection](
     properties: => Properties,
     socketTimeoutUnit: TimeUnit,
-  )(open: Properties => C)(implicit trace: Trace): ZIO[Any, DatabaseError.Connection, C] =
+  )(open: Properties => C)(using Trace): ZIO[Any, DatabaseError.Connection, C] =
     ZIO.attemptBlocking {
       val props = properties
       val temporary = !props.containsKey("socketTimeout")
@@ -47,7 +47,7 @@ private[zoobie] object JdbcConnection {
    * Closes the checkout proxy and returns whether the pool can reuse the
    * underlying connection. Logs any reset failure.
    */
-  def reset(proxy: ConnectionProxy)(implicit trace: Trace): ZIO[Any, Nothing, Boolean] = {
+  def reset(proxy: ConnectionProxy)(using Trace): ZIO[Any, Nothing, Boolean] = {
     logFailure("reset connection")(ZIO.attemptBlocking(proxy.close())) *> ZIO.succeed(proxy.reusable)
   }
 
@@ -58,7 +58,7 @@ private[zoobie] object JdbcConnection {
    * Proceeds with the close even if setting the timeout fails and logs any
    * failure to close.
    */
-  def close(connection: Connection)(implicit trace: Trace): ZIO[Any, Nothing, Unit] = {
+  def close(connection: Connection)(using Trace): ZIO[Any, Nothing, Unit] = {
     logFailure("close connection")(ZIO.attemptBlocking {
       try {
         if (!connection.isClosed) {
@@ -71,7 +71,7 @@ private[zoobie] object JdbcConnection {
     })
   }
 
-  private def logFailure(action: String)(effect: ZIO[Any, Throwable, Any])(implicit trace: Trace): ZIO[Any, Nothing, Unit] = {
+  private def logFailure(action: String)(effect: ZIO[Any, Throwable, Any])(using Trace): ZIO[Any, Nothing, Unit] = {
     effect.unit.catchAllCause(ZIO.logWarningCause(s"Could not $action", _))
   }
 

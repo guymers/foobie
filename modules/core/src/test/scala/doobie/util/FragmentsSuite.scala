@@ -17,7 +17,7 @@ object FragmentsSuite extends H2DatabaseSpec {
   private val fs = List(1, 2, 3).map(n => fr"$n")
   private val ofs = List(1, 2, 3).map(n => Some(fr"$n").filter(_ => n % 2 != 0))
 
-  implicit val arrayInt: Put[Array[Int]] = Meta.Advanced.array[Integer]("INT", "ARRAY").put
+  given Put[Array[Int]] = Meta.Advanced.array[Integer]("INT", "ARRAY").put
     .contramap(arr => arr.map(i => i: Integer))
 
   override val spec = suite("Fragments")(
@@ -122,16 +122,8 @@ object FragmentsSuite extends H2DatabaseSpec {
     },
   )
 
-  case class Person(name: String, age: Int)
-  object Person {
-    implicit val read: Read[Person] = Read.derived
-    implicit val write: Write[Person] = Write.derived
-  }
+  case class Person(name: String, age: Int) derives Read, Write
 
-  case class Contact(person: Person, address: Option[String])
-  object Contact {
-    implicit val read: Read[Contact] = Read.derived
-    implicit val write: Write[Contact] = Write.derived
-  }
+  case class Contact(person: Person, address: Option[String]) derives Read, Write
 
 }

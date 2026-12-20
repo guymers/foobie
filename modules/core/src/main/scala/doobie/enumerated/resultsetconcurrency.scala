@@ -12,27 +12,24 @@ import doobie.util.invariant.*
 import java.sql.ResultSet.*
 
 /** @group Types */
-sealed abstract class ResultSetConcurrency(val toInt: Int) extends Product with Serializable
+enum ResultSetConcurrency(val toInt: Int) {
+  case ConcurReadOnly extends ResultSetConcurrency(CONCUR_READ_ONLY)
+  case ConcurUpdatable extends ResultSetConcurrency(CONCUR_UPDATABLE)
+}
 
 /** @group Modules */
 object ResultSetConcurrency {
 
-  /** @group Values */
-  case object ConcurReadOnly extends ResultSetConcurrency(CONCUR_READ_ONLY)
-
-  /** @group Values */
-  case object ConcurUpdatable extends ResultSetConcurrency(CONCUR_UPDATABLE)
-
   def fromInt(n: Int): Option[ResultSetConcurrency] =
     Some(n) collect {
-      case ConcurReadOnly.toInt => ConcurReadOnly
-      case ConcurUpdatable.toInt => ConcurUpdatable
+      case CONCUR_READ_ONLY => ConcurReadOnly
+      case CONCUR_UPDATABLE => ConcurUpdatable
     }
 
-  def fromIntF[F[_]](n: Int)(implicit AE: ApplicativeError[F, Throwable]): F[ResultSetConcurrency] =
+  def fromIntF[F[_]](n: Int)(using ApplicativeError[F, Throwable]): F[ResultSetConcurrency] =
     ApplicativeError.liftFromOption(fromInt(n), InvalidOrdinal[ResultSetConcurrency](n))
 
-  implicit val EqResultSetConcurrency: Eq[ResultSetConcurrency] =
+  given EqResultSetConcurrency: Eq[ResultSetConcurrency] =
     Eq.by(_.toInt)
 
 }

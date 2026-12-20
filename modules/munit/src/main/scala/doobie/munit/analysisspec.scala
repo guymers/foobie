@@ -36,9 +36,9 @@ object analysisspec {
 
   trait Checker[M[_]] extends CheckerBase[M] { this: Assertions =>
 
-    def check[A: Analyzable](a: A)(implicit loc: Location): Unit = checkImpl(Analyzable.unpack(a))
+    def check[A: Analyzable](a: A)(using Location): Unit = checkImpl(Analyzable.unpack(a))
 
-    def checkOutput[A: TypeName](q: Query0[A])(implicit loc: Location): Unit =
+    def checkOutput[A: TypeName](q: Query0[A])(using Location): Unit =
       checkImpl(AnalysisArgs(
         s"Query0[${typeName[A]}]",
         q.pos,
@@ -46,7 +46,7 @@ object analysisspec {
         q.outputAnalysis,
       ))
 
-    def checkOutput[A: TypeName, B: TypeName](q: Query[A, B])(implicit loc: Location): Unit =
+    def checkOutput[A: TypeName, B: TypeName](q: Query[A, B])(using Location): Unit =
       checkImpl(AnalysisArgs(
         s"Query[${typeName[A]}, ${typeName[B]}]",
         q.pos,
@@ -54,7 +54,7 @@ object analysisspec {
         q.outputAnalysis,
       ))
 
-    private def checkImpl(args: AnalysisArgs)(implicit loc: Location): Unit = {
+    private def checkImpl(args: AnalysisArgs)(using Location): Unit = {
       val report = U.unsafeRunSync(analyze(args).transact(transactor))
       if (!report.succeeded) {
         fail(
@@ -68,14 +68,14 @@ object analysisspec {
   }
 
   object Checker {
-    final case class ErrorItems(errors: List[AnalysisReport.Item]) extends Exception
+    case class ErrorItems(errors: List[AnalysisReport.Item]) extends Exception
   }
 
   /** Implementation of Checker[IO] */
   trait IOChecker extends Checker[IO] { self: Assertions =>
     import cats.effect.unsafe.implicits.global
-    override implicit val M: Sync[IO] = IO.asyncForIO
-    override implicit val U: UnsafeRun[IO] = new UnsafeRun[IO] {
+    override given M: Sync[IO] = IO.asyncForIO
+    override given U: UnsafeRun[IO] = new UnsafeRun[IO] {
       def unsafeRunSync[A](ioa: IO[A]) = ioa.unsafeRunSync()
     }
   }

@@ -11,14 +11,8 @@ import doobie.util.query.Query0
 
 object Join {
 
-  final case class Country(code: String, name: String)
-  object Country {
-    implicit val read: Read[Country] = Read.derived
-  }
-  final case class City(id: Int, name: String)
-  object City {
-    implicit val read: Read[City] = Read.derived
-  }
+  case class Country(code: String, name: String) derives Read
+  case class City(id: Int, name: String) derives Read
 
   // Old style required examining joined columns individually
   def countriesAndCities1(filter: String): Query0[(Country, Option[City])] =

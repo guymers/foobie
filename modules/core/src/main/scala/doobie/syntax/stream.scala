@@ -10,22 +10,18 @@ import doobie.free.connection.ConnectionIO
 import doobie.util.transactor.Transactor
 import fs2.Stream
 
-import scala.language.implicitConversions
-
-class StreamOps[F[_], A](fa: Stream[F, A]) {
-  def transact[M[_]: MonadCancelThrow](xa: Transactor[M])(implicit
-    ev: Stream[F, A] =:= Stream[ConnectionIO, A],
-  ): Stream[M, A] = xa.transP.apply(fa)
-}
-class KleisliStreamOps[A, B](fa: Stream[Kleisli[ConnectionIO, A, *], B]) {
-  def transact[M[_]: MonadCancelThrow](xa: Transactor[M]): Stream[Kleisli[M, A, *], B] = xa.transPK[A].apply(fa)
-}
-
+@SuppressWarnings(Array("org.wartremover.warts.ImplicitConversion"))
 trait ToStreamOps {
-  implicit def toDoobieStreamOps[F[_], A](fa: Stream[F, A]): StreamOps[F, A] =
-    new StreamOps(fa)
-  implicit def toDoobieKleisliStreamOps[A, B](fa: Stream[Kleisli[ConnectionIO, A, *], B]): KleisliStreamOps[A, B] =
-    new KleisliStreamOps(fa)
+  implicit final class StreamOps[F[_], A](private val fa: Stream[F, A]) {
+    def transact[M[_]: MonadCancelThrow](xa: Transactor[M])(using
+      ev: Stream[F, A] =:= Stream[ConnectionIO, A],
+    ): Stream[M, A] = xa.transP.apply(ev(fa))
+  }
+
+  implicit final class KleisliStreamOps[A, B](private val fa: Stream[[X] =>> Kleisli[ConnectionIO, A, X], B]) {
+    def transact[M[_]: MonadCancelThrow](xa: Transactor[M]): Stream[[X] =>> Kleisli[M, A, X], B] =
+      xa.transPK[A].apply(fa)
+  }
 }
 
 object stream extends ToStreamOps

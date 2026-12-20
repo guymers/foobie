@@ -17,6 +17,7 @@ import doobie.util.fragment.Fragment
 import java.sql.PreparedStatement
 import java.sql.ResultSet
 import scala.collection.immutable.ArraySeq
+import scala.compiletime.asMatchable
 
 trait Write[A] { self =>
   def puts: ArraySeq[(Put[?], NullabilityKnown)]
@@ -68,20 +69,20 @@ trait Write[A] { self =>
 
 object Write extends Write1 {
 
-  def apply[A](implicit A: Write[A]): Write[A] = A
+  def apply[A](using A: Write[A]): Write[A] = A
 
-  implicit def tuple2[A, B](implicit A: Write[A], B: Write[B]): Write[(A, B)] = (A, B).tupled
-  implicit def tuple3[A, B, C](implicit A: Write[A], B: Write[B], C: Write[C]): Write[(A, B, C)] = (A, B, C).tupled
-  implicit def tuple4[A, B, C, D](implicit A: Write[A], B: Write[B], C: Write[C], D: Write[D]): Write[(A, B, C, D)] =
+  given tuple2[A, B](using A: Write[A], B: Write[B]): Write[(A, B)] = (A, B).tupled
+  given tuple3[A, B, C](using A: Write[A], B: Write[B], C: Write[C]): Write[(A, B, C)] = (A, B, C).tupled
+  given tuple4[A, B, C, D](using A: Write[A], B: Write[B], C: Write[C], D: Write[D]): Write[(A, B, C, D)] =
     (A, B, C, D).tupled
-  implicit def tuple5[A, B, C, D, E](implicit
+  given tuple5[A, B, C, D, E](using
     A: Write[A],
     B: Write[B],
     C: Write[C],
     D: Write[D],
     E: Write[E],
   ): Write[(A, B, C, D, E)] = (A, B, C, D, E).tupled
-  implicit def tuple6[A, B, C, D, E, F](implicit
+  given tuple6[A, B, C, D, E, F](using
     A: Write[A],
     B: Write[B],
     C: Write[C],
@@ -90,26 +91,26 @@ object Write extends Write1 {
     F: Write[F],
   ): Write[(A, B, C, D, E, F)] = (A, B, C, D, E, F).tupled
 
-  implicit val WriteContravariantSemigroupal: ContravariantSemigroupal[Write] = new ContravariantSemigroupal[Write] {
+  given WriteContravariantSemigroupal: ContravariantSemigroupal[Write] = new ContravariantSemigroupal[Write] {
     override def contramap[A, B](fa: Write[A])(f: B => A) = fa.contramap(f)
     override def product[A, B](fa: Write[A], fb: Write[B]) = fa.product(fb)
   }
 
-  implicit val unit: Write[Unit] = new Write[Unit] {
+  given unit: Write[Unit] = new Write[Unit] {
     override val puts = ArraySeq.empty
     override def values(a: Unit) = Seq.empty
     override def unsafeSet(ps: PreparedStatement, i: Int, a: Unit) = ()
     override def unsafeUpdate(rs: ResultSet, i: Int, a: Unit) = ()
   }
 
-  implicit def fromPut[A](implicit P: Put[A]): Write[A] = new Write[A] {
+  given fromPut[A](using P: Put[A]): Write[A] = new Write[A] {
     override val puts = ArraySeq((P, NoNulls))
     override def values(a: A) = Seq(a)
     override def unsafeSet(ps: PreparedStatement, i: Int, a: A) = P.unsafeSetNonNullable(ps, i, a)
     override def unsafeUpdate(rs: ResultSet, i: Int, a: A) = P.unsafeUpdateNonNullable(rs, i, a)
   }
 
-  implicit def fromPutOption[A](implicit P: Put[A]): Write[Option[A]] = new Write[Option[A]] {
+  given fromPutOption[A](using P: Put[A]): Write[Option[A]] = new Write[Option[A]] {
     override val puts = ArraySeq((P, Nullable))
     override def values(a: Option[A]) = Seq(a)
     override def unsafeSet(ps: PreparedStatement, i: Int, a: Option[A]) = P.unsafeSetNullable(ps, i, a)
@@ -117,18 +118,18 @@ object Write extends Write1 {
   }
 }
 
-sealed trait Write1 extends WritePlatform { this: Write.type =>
+sealed trait Write1 extends WriteDerive { this: Write.type =>
 
-  implicit def optional[A](implicit W: Write[A], ev: A <:!< Option[?]): Write[Option[A]] = {
-    val _ = ev
-
+  given optional[A](using W: Write[A], ev: A <:!< Option[?]): Write[Option[A]] = {
     new Write[Option[A]] {
       override val puts = W.puts.map { case (g, _) => (g, Nullable) }
       override def values(a: Option[A]) = a match {
         case None => puts.map(_ => None)
-        case Some(a) => W.values(a).map {
-            case o: Option[t] => o
-            case o => Option(o)
+        case Some(a) => W.values(a).map { o =>
+            o.asMatchable match {
+              case o: Option[t] => o
+              case o => Option(o)
+            }
           }
       }
       override def unsafeSet(ps: PreparedStatement, i: Int, a: Option[A]) = a match {

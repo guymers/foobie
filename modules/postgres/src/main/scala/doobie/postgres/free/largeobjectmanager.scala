@@ -30,7 +30,7 @@ object largeobjectmanager { module =>
   object LargeObjectManagerOp {
 
     // Given a LargeObjectManager we can embed a LargeObjectManagerIO program in any algebra that understands embedding.
-    implicit val LargeObjectManagerOpEmbeddable: Embeddable[LargeObjectManagerOp, LargeObjectManager] =
+    given LargeObjectManagerOpEmbeddable: Embeddable[LargeObjectManagerOp, LargeObjectManager] =
       new Embeddable[LargeObjectManagerOp, LargeObjectManager] {
         def embed[A](j: LargeObjectManager, fa: FF[LargeObjectManagerOp, A]) = Embedded.LargeObjectManager(j, fa)
       }
@@ -70,16 +70,16 @@ object largeobjectmanager { module =>
     }
 
     // Common operations for all algebras.
-    final case class Raw[A](f: LargeObjectManager => A) extends LargeObjectManagerOp[A] {
+    case class Raw[A](f: LargeObjectManager => A) extends LargeObjectManagerOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raw(f)
     }
-    final case class Embed[A](e: Embedded[A]) extends LargeObjectManagerOp[A] {
+    case class Embed[A](e: Embedded[A]) extends LargeObjectManagerOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.embed(e)
     }
-    final case class RaiseError[A](e: Throwable) extends LargeObjectManagerOp[A] {
+    case class RaiseError[A](e: Throwable) extends LargeObjectManagerOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raiseError(e)
     }
-    final case class HandleErrorWith[A](fa: LargeObjectManagerIO[A], f: Throwable => LargeObjectManagerIO[A])
+    case class HandleErrorWith[A](fa: LargeObjectManagerIO[A], f: Throwable => LargeObjectManagerIO[A])
       extends LargeObjectManagerOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.handleErrorWith(fa)(f)
     }
@@ -89,24 +89,24 @@ object largeobjectmanager { module =>
     case object Realtime extends LargeObjectManagerOp[FiniteDuration] {
       def visit[F[_]](v: Visitor[F]) = v.realTime
     }
-    final case class Suspend[A](hint: Sync.Type, thunk: () => A) extends LargeObjectManagerOp[A] {
+    case class Suspend[A](hint: Sync.Type, thunk: () => A) extends LargeObjectManagerOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.suspend(hint)(thunk())
     }
-    final case class ForceR[A, B](fa: LargeObjectManagerIO[A], fb: LargeObjectManagerIO[B])
+    case class ForceR[A, B](fa: LargeObjectManagerIO[A], fb: LargeObjectManagerIO[B])
       extends LargeObjectManagerOp[B] {
       def visit[F[_]](v: Visitor[F]) = v.forceR(fa)(fb)
     }
-    final case class Uncancelable[A](body: Poll[LargeObjectManagerIO] => LargeObjectManagerIO[A])
+    case class Uncancelable[A](body: Poll[LargeObjectManagerIO] => LargeObjectManagerIO[A])
       extends LargeObjectManagerOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.uncancelable(body)
     }
-    final case class Poll1[A](poll: Any, fa: LargeObjectManagerIO[A]) extends LargeObjectManagerOp[A] {
+    case class Poll1[A](poll: Any, fa: LargeObjectManagerIO[A]) extends LargeObjectManagerOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.poll(poll, fa)
     }
     case object Canceled extends LargeObjectManagerOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.canceled
     }
-    final case class OnCancel[A](fa: LargeObjectManagerIO[A], fin: LargeObjectManagerIO[Unit])
+    case class OnCancel[A](fa: LargeObjectManagerIO[A], fin: LargeObjectManagerIO[Unit])
       extends LargeObjectManagerOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.onCancel(fa, fin)
     }
@@ -115,31 +115,31 @@ object largeobjectmanager { module =>
     case object CreateLO extends LargeObjectManagerOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.createLO
     }
-    final case class CreateLO1(a: Int) extends LargeObjectManagerOp[Long] {
+    case class CreateLO1(a: Int) extends LargeObjectManagerOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.createLO(a)
     }
-    final case class Delete(a: Long) extends LargeObjectManagerOp[Unit] {
+    case class Delete(a: Long) extends LargeObjectManagerOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.delete(a)
     }
-    final case class Open(a: Int, b: Boolean) extends LargeObjectManagerOp[LargeObject] {
+    case class Open(a: Int, b: Boolean) extends LargeObjectManagerOp[LargeObject] {
       def visit[F[_]](v: Visitor[F]) = v.open(a, b)
     }
-    final case class Open1(a: Int, b: Int, c: Boolean) extends LargeObjectManagerOp[LargeObject] {
+    case class Open1(a: Int, b: Int, c: Boolean) extends LargeObjectManagerOp[LargeObject] {
       def visit[F[_]](v: Visitor[F]) = v.open(a, b, c)
     }
-    final case class Open2(a: Long) extends LargeObjectManagerOp[LargeObject] {
+    case class Open2(a: Long) extends LargeObjectManagerOp[LargeObject] {
       def visit[F[_]](v: Visitor[F]) = v.open(a)
     }
-    final case class Open3(a: Long, b: Boolean) extends LargeObjectManagerOp[LargeObject] {
+    case class Open3(a: Long, b: Boolean) extends LargeObjectManagerOp[LargeObject] {
       def visit[F[_]](v: Visitor[F]) = v.open(a, b)
     }
-    final case class Open4(a: Long, b: Int) extends LargeObjectManagerOp[LargeObject] {
+    case class Open4(a: Long, b: Int) extends LargeObjectManagerOp[LargeObject] {
       def visit[F[_]](v: Visitor[F]) = v.open(a, b)
     }
-    final case class Open5(a: Long, b: Int, c: Boolean) extends LargeObjectManagerOp[LargeObject] {
+    case class Open5(a: Long, b: Int, c: Boolean) extends LargeObjectManagerOp[LargeObject] {
       def visit[F[_]](v: Visitor[F]) = v.open(a, b, c)
     }
-    final case class Unlink(a: Long) extends LargeObjectManagerOp[Unit] {
+    case class Unlink(a: Long) extends LargeObjectManagerOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.unlink(a)
     }
 
@@ -150,7 +150,7 @@ object largeobjectmanager { module =>
   val unit: LargeObjectManagerIO[Unit] = FF.pure[LargeObjectManagerOp, Unit](())
   def pure[A](a: A): LargeObjectManagerIO[A] = FF.pure[LargeObjectManagerOp, A](a)
   def raw[A](f: LargeObjectManager => A): LargeObjectManagerIO[A] = FF.liftF(Raw(f))
-  def embed[F[_], J, A](j: J, fa: FF[F, A])(implicit ev: Embeddable[F, J]): FF[LargeObjectManagerOp, A] =
+  def embed[F[_], J, A](j: J, fa: FF[F, A])(using ev: Embeddable[F, J]): FF[LargeObjectManagerOp, A] =
     FF.liftF(Embed(ev.embed(j, fa)))
   def raiseError[A](err: Throwable): LargeObjectManagerIO[A] = FF.liftF[LargeObjectManagerOp, A](RaiseError(err))
   def handleErrorWith[A](fa: LargeObjectManagerIO[A])(
@@ -186,7 +186,7 @@ object largeobjectmanager { module =>
   private val monad = FF.catsFreeMonadForFree[LargeObjectManagerOp]
 
   // Typeclass instances for LargeObjectManagerIO
-  implicit val SyncLargeObjectManagerIO: Sync[LargeObjectManagerIO] =
+  given SyncLargeObjectManagerIO: Sync[LargeObjectManagerIO] =
     new Sync[LargeObjectManagerIO] {
       override val rootCancelScope = CancelScope.Cancelable
       override def pure[A](x: A): LargeObjectManagerIO[A] = monad.pure(x)
@@ -212,7 +212,7 @@ object largeobjectmanager { module =>
         module.onCancel(fa, fin)
     }
 
-  implicit def MonoidLargeObjectManagerIO[A](implicit M: Monoid[A]): Monoid[LargeObjectManagerIO[A]] =
+  given MonoidLargeObjectManagerIO[A](using M: Monoid[A]): Monoid[LargeObjectManagerIO[A]] =
     new Monoid[LargeObjectManagerIO[A]] {
       override val empty = monad.pure(M.empty)
       override def combine(x: LargeObjectManagerIO[A], y: LargeObjectManagerIO[A]) =

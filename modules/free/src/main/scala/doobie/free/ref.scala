@@ -29,7 +29,7 @@ object ref { module =>
   object RefOp {
 
     // Given a Ref we can embed a RefIO program in any algebra that understands embedding.
-    implicit val RefOpEmbeddable: Embeddable[RefOp, Ref] =
+    given RefOpEmbeddable: Embeddable[RefOp, Ref] =
       new Embeddable[RefOp, Ref] {
         def embed[A](j: Ref, fa: FF[RefOp, A]) = Embedded.Ref(j, fa)
       }
@@ -63,16 +63,16 @@ object ref { module =>
     }
 
     // Common operations for all algebras.
-    final case class Raw[A](f: Ref => A) extends RefOp[A] {
+    case class Raw[A](f: Ref => A) extends RefOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raw(f)
     }
-    final case class Embed[A](e: Embedded[A]) extends RefOp[A] {
+    case class Embed[A](e: Embedded[A]) extends RefOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.embed(e)
     }
-    final case class RaiseError[A](e: Throwable) extends RefOp[A] {
+    case class RaiseError[A](e: Throwable) extends RefOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raiseError(e)
     }
-    final case class HandleErrorWith[A](fa: RefIO[A], f: Throwable => RefIO[A]) extends RefOp[A] {
+    case class HandleErrorWith[A](fa: RefIO[A], f: Throwable => RefIO[A]) extends RefOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.handleErrorWith(fa)(f)
     }
     case object Monotonic extends RefOp[FiniteDuration] {
@@ -81,22 +81,22 @@ object ref { module =>
     case object Realtime extends RefOp[FiniteDuration] {
       def visit[F[_]](v: Visitor[F]) = v.realTime
     }
-    final case class Suspend[A](hint: Sync.Type, thunk: () => A) extends RefOp[A] {
+    case class Suspend[A](hint: Sync.Type, thunk: () => A) extends RefOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.suspend(hint)(thunk())
     }
-    final case class ForceR[A, B](fa: RefIO[A], fb: RefIO[B]) extends RefOp[B] {
+    case class ForceR[A, B](fa: RefIO[A], fb: RefIO[B]) extends RefOp[B] {
       def visit[F[_]](v: Visitor[F]) = v.forceR(fa)(fb)
     }
-    final case class Uncancelable[A](body: Poll[RefIO] => RefIO[A]) extends RefOp[A] {
+    case class Uncancelable[A](body: Poll[RefIO] => RefIO[A]) extends RefOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.uncancelable(body)
     }
-    final case class Poll1[A](poll: Any, fa: RefIO[A]) extends RefOp[A] {
+    case class Poll1[A](poll: Any, fa: RefIO[A]) extends RefOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.poll(poll, fa)
     }
     case object Canceled extends RefOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.canceled
     }
-    final case class OnCancel[A](fa: RefIO[A], fin: RefIO[Unit]) extends RefOp[A] {
+    case class OnCancel[A](fa: RefIO[A], fin: RefIO[Unit]) extends RefOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.onCancel(fa, fin)
     }
 
@@ -107,10 +107,10 @@ object ref { module =>
     case object GetObject extends RefOp[AnyRef] {
       def visit[F[_]](v: Visitor[F]) = v.getObject
     }
-    final case class GetObject1(a: java.util.Map[String, Class[?]]) extends RefOp[AnyRef] {
+    case class GetObject1(a: java.util.Map[String, Class[?]]) extends RefOp[AnyRef] {
       def visit[F[_]](v: Visitor[F]) = v.getObject(a)
     }
-    final case class SetObject(a: AnyRef) extends RefOp[Unit] {
+    case class SetObject(a: AnyRef) extends RefOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setObject(a)
     }
 
@@ -121,7 +121,7 @@ object ref { module =>
   val unit: RefIO[Unit] = FF.pure[RefOp, Unit](())
   def pure[A](a: A): RefIO[A] = FF.pure[RefOp, A](a)
   def raw[A](f: Ref => A): RefIO[A] = FF.liftF(Raw(f))
-  def embed[F[_], J, A](j: J, fa: FF[F, A])(implicit ev: Embeddable[F, J]): FF[RefOp, A] =
+  def embed[F[_], J, A](j: J, fa: FF[F, A])(using ev: Embeddable[F, J]): FF[RefOp, A] =
     FF.liftF(Embed(ev.embed(j, fa)))
   def raiseError[A](err: Throwable): RefIO[A] = FF.liftF[RefOp, A](RaiseError(err))
   def handleErrorWith[A](fa: RefIO[A])(f: Throwable => RefIO[A]): RefIO[A] = FF.liftF[RefOp, A](HandleErrorWith(fa, f))
@@ -146,7 +146,7 @@ object ref { module =>
   private val monad = FF.catsFreeMonadForFree[RefOp]
 
   // Typeclass instances for RefIO
-  implicit val SyncRefIO: Sync[RefIO] =
+  given SyncRefIO: Sync[RefIO] =
     new Sync[RefIO] {
       override val rootCancelScope = CancelScope.Cancelable
       override def pure[A](x: A): RefIO[A] = monad.pure(x)
@@ -164,7 +164,7 @@ object ref { module =>
       override def onCancel[A](fa: RefIO[A], fin: RefIO[Unit]): RefIO[A] = module.onCancel(fa, fin)
     }
 
-  implicit def MonoidRefIO[A](implicit M: Monoid[A]): Monoid[RefIO[A]] =
+  given MonoidRefIO[A](using M: Monoid[A]): Monoid[RefIO[A]] =
     new Monoid[RefIO[A]] {
       override val empty = monad.pure(M.empty)
       override def combine(x: RefIO[A], y: RefIO[A]) =

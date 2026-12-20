@@ -6,7 +6,7 @@ import java.util.Properties
  * @param properties
  *   additional driver properties, these override any defaults
  */
-final case class MySQLConnectionConfig(
+case class MySQLConnectionConfig(
   host: String,
   port: Int = 3306,
   database: String,

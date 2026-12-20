@@ -14,7 +14,7 @@ import zoobie.DatabaseError
 
 object ReadErrorSuite extends PostgresDatabaseSpec {
 
-  implicit val MyEnumMetaOpt: Meta[MyEnum] = pgEnumStringOpt(
+  given Meta[MyEnum] = pgEnumStringOpt(
     "myenum",
     {
       case "foo" => Some(MyEnum.Foo)
@@ -26,8 +26,8 @@ object ReadErrorSuite extends PostgresDatabaseSpec {
       case MyEnum.Bar => "bar"
     },
   )
-  implicit val MyScalaEnumMeta: Meta[MyScalaEnum.Value] = pgEnum(MyScalaEnum, "myenum")
-  implicit val MyJavaEnumMeta: Meta[MyJavaEnum] = pgJavaEnum[MyJavaEnum]("myenum")
+  given Meta[MyScalaEnum.Value] = pgEnum(MyScalaEnum, "myenum")
+  given Meta[MyJavaEnum] = pgJavaEnum[MyJavaEnum]("myenum")
 
   override val spec = suite("ReadError")(
     test("pgEnumStringOpt") {

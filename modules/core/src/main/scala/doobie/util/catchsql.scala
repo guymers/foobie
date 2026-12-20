@@ -20,18 +20,18 @@ import java.sql.SQLException
 object catchsql {
 
   /** Like `attempt` but catches only `SQLException`. */
-  def attemptSql[M[_], A](ma: M[A])(implicit F: ApplicativeError[M, Throwable]): M[Either[SQLException, A]] =
+  def attemptSql[M[_], A](ma: M[A])(using ApplicativeError[M, Throwable]): M[Either[SQLException, A]] =
     ma.map(_.asRight[SQLException]).recover {
       case e: SQLException => e.asLeft
     }
 
   /** Like `attemptSql` but yields only the exception's `SqlState`. */
-  def attemptSqlState[M[_], A](ma: M[A])(
-    implicit ev: ApplicativeError[M, Throwable],
+  def attemptSqlState[M[_], A](ma: M[A])(using
+    ApplicativeError[M, Throwable],
   ): M[Either[SqlState, A]] =
     attemptSql(ma).map(_.leftMap(e => SqlState(e.getSQLState)))
 
-  def attemptSomeSqlState[M[_], A, B](ma: M[A])(f: PartialFunction[SqlState, B])(implicit
+  def attemptSomeSqlState[M[_], A, B](ma: M[A])(f: PartialFunction[SqlState, B])(using
     AE: ApplicativeError[M, Throwable],
   ): M[Either[B, A]] =
     ma.map(_.asRight[B]).recoverWith {
@@ -40,21 +40,21 @@ object catchsql {
     }
 
   /** Executes the handler, for exceptions propagating from `ma`. */
-  def exceptSql[M[_], A](ma: M[A])(handler: SQLException => M[A])(implicit F: ApplicativeError[M, Throwable]): M[A] =
+  def exceptSql[M[_], A](ma: M[A])(handler: SQLException => M[A])(using ApplicativeError[M, Throwable]): M[A] =
     ma.recoverWith {
       case e: SQLException => handler(e)
     }
 
   /** Executes the handler, for exceptions propagating from `ma`. */
-  def exceptSqlState[M[_], A](ma: M[A])(handler: SqlState => M[A])(
-    implicit ev: ApplicativeError[M, Throwable],
+  def exceptSqlState[M[_], A](ma: M[A])(handler: SqlState => M[A])(using
+    ApplicativeError[M, Throwable],
   ): M[A] =
     exceptSql(ma)(e => handler(SqlState(e.getSQLState)))
 
   /**
    * Executes the handler where defined, for exceptions propagating from `ma`.
    */
-  def exceptSomeSqlState[M[_], A](ma: M[A])(pf: PartialFunction[SqlState, M[A]])(implicit
+  def exceptSomeSqlState[M[_], A](ma: M[A])(pf: PartialFunction[SqlState, M[A]])(using
     AE: ApplicativeError[M, Throwable],
   ): M[A] =
     exceptSql(ma) { e =>
@@ -65,7 +65,7 @@ object catchsql {
    * Like "finally", but only performs the final action if there was an
    * exception.
    */
-  def onSqlException[M[_], A, B](ma: M[A])(action: M[B])(implicit F: ApplicativeError[M, Throwable]): M[A] =
+  def onSqlException[M[_], A, B](ma: M[A])(action: M[B])(using F: ApplicativeError[M, Throwable]): M[A] =
     exceptSql(ma)(e => action *> F.raiseError(e))
 
 }

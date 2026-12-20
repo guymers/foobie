@@ -21,7 +21,7 @@ import scala.reflect.ClassTag
 sealed abstract class Get[A](
   val typeStack: NonEmptyList[Option[String]],
   val jdbcSources: NonEmptyList[JdbcType],
-  val get: Coyoneda[(ResultSet, Int) => *, A],
+  val get: Coyoneda[[X] =>> (ResultSet, Int) => X, A],
 ) {
 
   protected def mapImpl[B](f: A => B, typ: Option[String]): Get[B]
@@ -53,7 +53,7 @@ sealed abstract class Get[A](
    * for improved diagnostics. Prefer this method when you have concrete types
    * or an available TypeName.
    */
-  final def tmap[B](f: A => B)(implicit ev: TypeName[B]): Get[B] =
+  final def tmap[B](f: A => B)(using ev: TypeName[B]): Get[B] =
     mapImpl(f, Some(ev.value))
 
   /**
@@ -61,7 +61,7 @@ sealed abstract class Get[A](
    * message.
    */
   @SuppressWarnings(Array("org.wartremover.warts.Throw"))
-  final def temap[B](f: A => Either[String, B])(implicit sA: Show[A], evA: TypeName[A], evB: TypeName[B]): Get[B] =
+  final def temap[B](f: A => Either[String, B])(using Show[A], TypeName[A], TypeName[B]): Get[B] =
     tmap { a =>
       f(a) match {
         case Left(reason) => throw InvalidValue[A, B](a, reason)
@@ -75,14 +75,14 @@ sealed abstract class Get[A](
 
 object Get extends GetInstances {
 
-  def apply[A](implicit ev: Get[A]): ev.type = ev
+  def apply[A](using ev: Get[A]): ev.type = ev
 
   /** Get instance for a basic JDBC type. */
-  final case class Basic[A](
+  case class Basic[A](
     override val typeStack: NonEmptyList[Option[String]],
     override val jdbcSources: NonEmptyList[JdbcType],
     val jdbcSourceSecondary: List[JdbcType],
-    override val get: Coyoneda[(ResultSet, Int) => *, A],
+    override val get: Coyoneda[[X] =>> (ResultSet, Int) => X, A],
   ) extends Get[A](typeStack, jdbcSources, get) {
 
     protected def mapImpl[B](f: A => B, typ: Option[String]): Get[B] =
@@ -98,7 +98,7 @@ object Get extends GetInstances {
       jdbcSources: NonEmptyList[JdbcType],
       jdbcSourceSecondary: List[JdbcType],
       get: (ResultSet, Int) => A,
-    )(implicit ev: TypeName[A]): Basic[A] =
+    )(using ev: TypeName[A]): Basic[A] =
       Basic(NonEmptyList.of(Some(ev.value)), jdbcSources, jdbcSourceSecondary, Coyoneda.lift(get))
 
     def one[A: TypeName](
@@ -111,11 +111,11 @@ object Get extends GetInstances {
   }
 
   /** Get instance for an advanced JDBC type. */
-  final case class Advanced[A](
+  case class Advanced[A](
     override val typeStack: NonEmptyList[Option[String]],
     override val jdbcSources: NonEmptyList[JdbcType],
     val schemaTypes: NonEmptyList[String],
-    override val get: Coyoneda[(ResultSet, Int) => *, A],
+    override val get: Coyoneda[[X] =>> (ResultSet, Int) => X, A],
   ) extends Get[A](typeStack, jdbcSources, get) {
 
     protected def mapImpl[B](f: A => B, typ: Option[String]): Get[B] =
@@ -131,14 +131,14 @@ object Get extends GetInstances {
       jdbcSources: NonEmptyList[JdbcType],
       schemaTypes: NonEmptyList[String],
       get: (ResultSet, Int) => A,
-    )(implicit ev: TypeName[A]): Advanced[A] =
+    )(using ev: TypeName[A]): Advanced[A] =
       Advanced(NonEmptyList.of(Some(ev.value)), jdbcSources, schemaTypes, Coyoneda.lift(get))
 
     def one[A](
       jdbcSource: JdbcType,
       schemaTypes: NonEmptyList[String],
       get: (ResultSet, Int) => A,
-    )(implicit ev: TypeName[A]): Advanced[A] =
+    )(using ev: TypeName[A]): Advanced[A] =
       Advanced(NonEmptyList.of(Some(ev.value)), NonEmptyList.of(jdbcSource), schemaTypes, Coyoneda.lift(get))
 
     @SuppressWarnings(Array("org.wartremover.warts.AsInstanceOf", "org.wartremover.warts.Null"))
@@ -157,8 +157,8 @@ object Get extends GetInstances {
       "org.wartremover.warts.Null",
       "org.wartremover.warts.Throw",
     ))
-    def other[A >: Null <: AnyRef: TypeName](schemaTypes: NonEmptyList[String])(
-      implicit A: ClassTag[A],
+    def other[A >: Null <: AnyRef: TypeName](schemaTypes: NonEmptyList[String])(using
+      A: ClassTag[A],
     ): Advanced[A] =
       many(
         NonEmptyList.of(JdbcType.Other, JdbcType.JavaObject),
@@ -178,24 +178,24 @@ object Get extends GetInstances {
 
   }
 
-  /** An implicit Meta[A] means we also have an implicit Get[A]. */
-  implicit def fromMeta[A](implicit m: Meta[A]): Get[A] = m.get
+  /** A given Meta[A] means we also have a given Get[A]. */
+  given fromMeta[A](using m: Meta[A]): Get[A] = m.get
 
 }
 
 trait GetInstances {
 
   /** @group Instances */
-  implicit val FunctorGet: Functor[Get] = new Functor[Get] {
+  given FunctorGet: Functor[Get] = new Functor[Get] {
     override def map[A, B](fa: Get[A])(f: A => B) = fa.map(f)
   }
 
   /** @group Instances */
-  implicit def ArrayTypeAsListGet[A](implicit ev: Get[Array[A]]): Get[List[A]] =
+  given ArrayTypeAsListGet[A](using ev: Get[Array[A]]): Get[List[A]] =
     ev.tmap(_.toList)
 
   /** @group Instances */
-  implicit def ArrayTypeAsVectorGet[A](implicit ev: Get[Array[A]]): Get[Vector[A]] =
+  given ArrayTypeAsVectorGet[A](using ev: Get[Array[A]]): Get[Vector[A]] =
     ev.tmap(_.toVector)
 
 }

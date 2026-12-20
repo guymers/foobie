@@ -44,7 +44,7 @@ object connection { module =>
   object ConnectionOp {
 
     // Given a Connection we can embed a ConnectionIO program in any algebra that understands embedding.
-    implicit val ConnectionOpEmbeddable: Embeddable[ConnectionOp, Connection] =
+    given ConnectionOpEmbeddable: Embeddable[ConnectionOp, Connection] =
       new Embeddable[ConnectionOp, Connection] {
         def embed[A](j: Connection, fa: FF[ConnectionOp, A]) = Embedded.Connection(j, fa)
       }
@@ -134,16 +134,16 @@ object connection { module =>
     }
 
     // Common operations for all algebras.
-    final case class Raw[A](f: Connection => A) extends ConnectionOp[A] {
+    case class Raw[A](f: Connection => A) extends ConnectionOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raw(f)
     }
-    final case class Embed[A](e: Embedded[A]) extends ConnectionOp[A] {
+    case class Embed[A](e: Embedded[A]) extends ConnectionOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.embed(e)
     }
-    final case class RaiseError[A](e: Throwable) extends ConnectionOp[A] {
+    case class RaiseError[A](e: Throwable) extends ConnectionOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raiseError(e)
     }
-    final case class HandleErrorWith[A](fa: ConnectionIO[A], f: Throwable => ConnectionIO[A]) extends ConnectionOp[A] {
+    case class HandleErrorWith[A](fa: ConnectionIO[A], f: Throwable => ConnectionIO[A]) extends ConnectionOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.handleErrorWith(fa)(f)
     }
     case object Monotonic extends ConnectionOp[FiniteDuration] {
@@ -152,27 +152,27 @@ object connection { module =>
     case object Realtime extends ConnectionOp[FiniteDuration] {
       def visit[F[_]](v: Visitor[F]) = v.realTime
     }
-    final case class Suspend[A](hint: Sync.Type, thunk: () => A) extends ConnectionOp[A] {
+    case class Suspend[A](hint: Sync.Type, thunk: () => A) extends ConnectionOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.suspend(hint)(thunk())
     }
-    final case class ForceR[A, B](fa: ConnectionIO[A], fb: ConnectionIO[B]) extends ConnectionOp[B] {
+    case class ForceR[A, B](fa: ConnectionIO[A], fb: ConnectionIO[B]) extends ConnectionOp[B] {
       def visit[F[_]](v: Visitor[F]) = v.forceR(fa)(fb)
     }
-    final case class Uncancelable[A](body: Poll[ConnectionIO] => ConnectionIO[A]) extends ConnectionOp[A] {
+    case class Uncancelable[A](body: Poll[ConnectionIO] => ConnectionIO[A]) extends ConnectionOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.uncancelable(body)
     }
-    final case class Poll1[A](poll: Any, fa: ConnectionIO[A]) extends ConnectionOp[A] {
+    case class Poll1[A](poll: Any, fa: ConnectionIO[A]) extends ConnectionOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.poll(poll, fa)
     }
     case object Canceled extends ConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.canceled
     }
-    final case class OnCancel[A](fa: ConnectionIO[A], fin: ConnectionIO[Unit]) extends ConnectionOp[A] {
+    case class OnCancel[A](fa: ConnectionIO[A], fin: ConnectionIO[Unit]) extends ConnectionOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.onCancel(fa, fin)
     }
 
     // Connection-specific operations.
-    final case class Abort(a: Executor) extends ConnectionOp[Unit] {
+    case class Abort(a: Executor) extends ConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.abort(a)
     }
     case object BeginRequest extends ConnectionOp[Unit] {
@@ -187,7 +187,7 @@ object connection { module =>
     case object Commit extends ConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.commit
     }
-    final case class CreateArrayOf(a: String, b: Array[AnyRef]) extends ConnectionOp[SqlArray] {
+    case class CreateArrayOf(a: String, b: Array[AnyRef]) extends ConnectionOp[SqlArray] {
       def visit[F[_]](v: Visitor[F]) = v.createArrayOf(a, b)
     }
     case object CreateBlob extends ConnectionOp[Blob] {
@@ -205,13 +205,13 @@ object connection { module =>
     case object CreateStatement extends ConnectionOp[Statement] {
       def visit[F[_]](v: Visitor[F]) = v.createStatement
     }
-    final case class CreateStatement1(a: Int, b: Int) extends ConnectionOp[Statement] {
+    case class CreateStatement1(a: Int, b: Int) extends ConnectionOp[Statement] {
       def visit[F[_]](v: Visitor[F]) = v.createStatement(a, b)
     }
-    final case class CreateStatement2(a: Int, b: Int, c: Int) extends ConnectionOp[Statement] {
+    case class CreateStatement2(a: Int, b: Int, c: Int) extends ConnectionOp[Statement] {
       def visit[F[_]](v: Visitor[F]) = v.createStatement(a, b, c)
     }
-    final case class CreateStruct(a: String, b: Array[AnyRef]) extends ConnectionOp[Struct] {
+    case class CreateStruct(a: String, b: Array[AnyRef]) extends ConnectionOp[Struct] {
       def visit[F[_]](v: Visitor[F]) = v.createStruct(a, b)
     }
     case object EndRequest extends ConnectionOp[Unit] {
@@ -226,7 +226,7 @@ object connection { module =>
     case object GetClientInfo extends ConnectionOp[Properties] {
       def visit[F[_]](v: Visitor[F]) = v.getClientInfo
     }
-    final case class GetClientInfo1(a: String) extends ConnectionOp[String] {
+    case class GetClientInfo1(a: String) extends ConnectionOp[String] {
       def visit[F[_]](v: Visitor[F]) = v.getClientInfo(a)
     }
     case object GetHoldability extends ConnectionOp[Int] {
@@ -256,100 +256,100 @@ object connection { module =>
     case object IsReadOnly extends ConnectionOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.isReadOnly
     }
-    final case class IsValid(a: Int) extends ConnectionOp[Boolean] {
+    case class IsValid(a: Int) extends ConnectionOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.isValid(a)
     }
-    final case class IsWrapperFor(a: Class[?]) extends ConnectionOp[Boolean] {
+    case class IsWrapperFor(a: Class[?]) extends ConnectionOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.isWrapperFor(a)
     }
-    final case class NativeSQL(a: String) extends ConnectionOp[String] {
+    case class NativeSQL(a: String) extends ConnectionOp[String] {
       def visit[F[_]](v: Visitor[F]) = v.nativeSQL(a)
     }
-    final case class PrepareCall(a: String) extends ConnectionOp[CallableStatement] {
+    case class PrepareCall(a: String) extends ConnectionOp[CallableStatement] {
       def visit[F[_]](v: Visitor[F]) = v.prepareCall(a)
     }
-    final case class PrepareCall1(a: String, b: Int, c: Int) extends ConnectionOp[CallableStatement] {
+    case class PrepareCall1(a: String, b: Int, c: Int) extends ConnectionOp[CallableStatement] {
       def visit[F[_]](v: Visitor[F]) = v.prepareCall(a, b, c)
     }
-    final case class PrepareCall2(a: String, b: Int, c: Int, d: Int) extends ConnectionOp[CallableStatement] {
+    case class PrepareCall2(a: String, b: Int, c: Int, d: Int) extends ConnectionOp[CallableStatement] {
       def visit[F[_]](v: Visitor[F]) = v.prepareCall(a, b, c, d)
     }
-    final case class PrepareStatement(a: String) extends ConnectionOp[PreparedStatement] {
+    case class PrepareStatement(a: String) extends ConnectionOp[PreparedStatement] {
       def visit[F[_]](v: Visitor[F]) = v.prepareStatement(a)
     }
-    final case class PrepareStatement1(a: String, b: Array[Int]) extends ConnectionOp[PreparedStatement] {
+    case class PrepareStatement1(a: String, b: Array[Int]) extends ConnectionOp[PreparedStatement] {
       def visit[F[_]](v: Visitor[F]) = v.prepareStatement(a, b)
     }
-    final case class PrepareStatement2(a: String, b: Array[String]) extends ConnectionOp[PreparedStatement] {
+    case class PrepareStatement2(a: String, b: Array[String]) extends ConnectionOp[PreparedStatement] {
       def visit[F[_]](v: Visitor[F]) = v.prepareStatement(a, b)
     }
-    final case class PrepareStatement3(a: String, b: Int) extends ConnectionOp[PreparedStatement] {
+    case class PrepareStatement3(a: String, b: Int) extends ConnectionOp[PreparedStatement] {
       def visit[F[_]](v: Visitor[F]) = v.prepareStatement(a, b)
     }
-    final case class PrepareStatement4(a: String, b: Int, c: Int) extends ConnectionOp[PreparedStatement] {
+    case class PrepareStatement4(a: String, b: Int, c: Int) extends ConnectionOp[PreparedStatement] {
       def visit[F[_]](v: Visitor[F]) = v.prepareStatement(a, b, c)
     }
-    final case class PrepareStatement5(a: String, b: Int, c: Int, d: Int) extends ConnectionOp[PreparedStatement] {
+    case class PrepareStatement5(a: String, b: Int, c: Int, d: Int) extends ConnectionOp[PreparedStatement] {
       def visit[F[_]](v: Visitor[F]) = v.prepareStatement(a, b, c, d)
     }
-    final case class ReleaseSavepoint(a: Savepoint) extends ConnectionOp[Unit] {
+    case class ReleaseSavepoint(a: Savepoint) extends ConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.releaseSavepoint(a)
     }
     case object Rollback extends ConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.rollback
     }
-    final case class Rollback1(a: Savepoint) extends ConnectionOp[Unit] {
+    case class Rollback1(a: Savepoint) extends ConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.rollback(a)
     }
-    final case class SetAutoCommit(a: Boolean) extends ConnectionOp[Unit] {
+    case class SetAutoCommit(a: Boolean) extends ConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setAutoCommit(a)
     }
-    final case class SetCatalog(a: String) extends ConnectionOp[Unit] {
+    case class SetCatalog(a: String) extends ConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setCatalog(a)
     }
-    final case class SetClientInfo(a: Properties) extends ConnectionOp[Unit] {
+    case class SetClientInfo(a: Properties) extends ConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setClientInfo(a)
     }
-    final case class SetClientInfo1(a: String, b: String) extends ConnectionOp[Unit] {
+    case class SetClientInfo1(a: String, b: String) extends ConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setClientInfo(a, b)
     }
-    final case class SetHoldability(a: Int) extends ConnectionOp[Unit] {
+    case class SetHoldability(a: Int) extends ConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setHoldability(a)
     }
-    final case class SetNetworkTimeout(a: Executor, b: Int) extends ConnectionOp[Unit] {
+    case class SetNetworkTimeout(a: Executor, b: Int) extends ConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setNetworkTimeout(a, b)
     }
-    final case class SetReadOnly(a: Boolean) extends ConnectionOp[Unit] {
+    case class SetReadOnly(a: Boolean) extends ConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setReadOnly(a)
     }
     case object SetSavepoint extends ConnectionOp[Savepoint] {
       def visit[F[_]](v: Visitor[F]) = v.setSavepoint
     }
-    final case class SetSavepoint1(a: String) extends ConnectionOp[Savepoint] {
+    case class SetSavepoint1(a: String) extends ConnectionOp[Savepoint] {
       def visit[F[_]](v: Visitor[F]) = v.setSavepoint(a)
     }
-    final case class SetSchema(a: String) extends ConnectionOp[Unit] {
+    case class SetSchema(a: String) extends ConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setSchema(a)
     }
-    final case class SetShardingKey(a: ShardingKey) extends ConnectionOp[Unit] {
+    case class SetShardingKey(a: ShardingKey) extends ConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setShardingKey(a)
     }
-    final case class SetShardingKey1(a: ShardingKey, b: ShardingKey) extends ConnectionOp[Unit] {
+    case class SetShardingKey1(a: ShardingKey, b: ShardingKey) extends ConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setShardingKey(a, b)
     }
-    final case class SetShardingKeyIfValid(a: ShardingKey, b: Int) extends ConnectionOp[Boolean] {
+    case class SetShardingKeyIfValid(a: ShardingKey, b: Int) extends ConnectionOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.setShardingKeyIfValid(a, b)
     }
-    final case class SetShardingKeyIfValid1(a: ShardingKey, b: ShardingKey, c: Int) extends ConnectionOp[Boolean] {
+    case class SetShardingKeyIfValid1(a: ShardingKey, b: ShardingKey, c: Int) extends ConnectionOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.setShardingKeyIfValid(a, b, c)
     }
-    final case class SetTransactionIsolation(a: Int) extends ConnectionOp[Unit] {
+    case class SetTransactionIsolation(a: Int) extends ConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setTransactionIsolation(a)
     }
-    final case class SetTypeMap(a: java.util.Map[String, Class[?]]) extends ConnectionOp[Unit] {
+    case class SetTypeMap(a: java.util.Map[String, Class[?]]) extends ConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setTypeMap(a)
     }
-    final case class Unwrap[T](a: Class[T]) extends ConnectionOp[T] {
+    case class Unwrap[T](a: Class[T]) extends ConnectionOp[T] {
       def visit[F[_]](v: Visitor[F]) = v.unwrap(a)
     }
 
@@ -360,7 +360,7 @@ object connection { module =>
   val unit: ConnectionIO[Unit] = FF.pure[ConnectionOp, Unit](())
   def pure[A](a: A): ConnectionIO[A] = FF.pure[ConnectionOp, A](a)
   def raw[A](f: Connection => A): ConnectionIO[A] = FF.liftF(Raw(f))
-  def embed[F[_], J, A](j: J, fa: FF[F, A])(implicit ev: Embeddable[F, J]): FF[ConnectionOp, A] =
+  def embed[F[_], J, A](j: J, fa: FF[F, A])(using ev: Embeddable[F, J]): FF[ConnectionOp, A] =
     FF.liftF(Embed(ev.embed(j, fa)))
   def raiseError[A](err: Throwable): ConnectionIO[A] = FF.liftF[ConnectionOp, A](RaiseError(err))
   def handleErrorWith[A](fa: ConnectionIO[A])(f: Throwable => ConnectionIO[A]): ConnectionIO[A] =
@@ -445,7 +445,7 @@ object connection { module =>
   private val monad = FF.catsFreeMonadForFree[ConnectionOp]
 
   // Typeclass instances for ConnectionIO
-  implicit val SyncConnectionIO: Sync[ConnectionIO] =
+  given SyncConnectionIO: Sync[ConnectionIO] =
     new Sync[ConnectionIO] {
       override val rootCancelScope = CancelScope.Cancelable
       override def pure[A](x: A): ConnectionIO[A] = monad.pure(x)
@@ -465,7 +465,7 @@ object connection { module =>
       override def onCancel[A](fa: ConnectionIO[A], fin: ConnectionIO[Unit]): ConnectionIO[A] = module.onCancel(fa, fin)
     }
 
-  implicit def MonoidConnectionIO[A](implicit M: Monoid[A]): Monoid[ConnectionIO[A]] =
+  given MonoidConnectionIO[A](using M: Monoid[A]): Monoid[ConnectionIO[A]] =
     new Monoid[ConnectionIO[A]] {
       override val empty = monad.pure(M.empty)
       override def combine(x: ConnectionIO[A], y: ConnectionIO[A]) =

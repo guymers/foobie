@@ -33,7 +33,7 @@ object driver { module =>
   object DriverOp {
 
     // Given a Driver we can embed a DriverIO program in any algebra that understands embedding.
-    implicit val DriverOpEmbeddable: Embeddable[DriverOp, Driver] =
+    given DriverOpEmbeddable: Embeddable[DriverOp, Driver] =
       new Embeddable[DriverOp, Driver] {
         def embed[A](j: Driver, fa: FF[DriverOp, A]) = Embedded.Driver(j, fa)
       }
@@ -70,16 +70,16 @@ object driver { module =>
     }
 
     // Common operations for all algebras.
-    final case class Raw[A](f: Driver => A) extends DriverOp[A] {
+    case class Raw[A](f: Driver => A) extends DriverOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raw(f)
     }
-    final case class Embed[A](e: Embedded[A]) extends DriverOp[A] {
+    case class Embed[A](e: Embedded[A]) extends DriverOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.embed(e)
     }
-    final case class RaiseError[A](e: Throwable) extends DriverOp[A] {
+    case class RaiseError[A](e: Throwable) extends DriverOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raiseError(e)
     }
-    final case class HandleErrorWith[A](fa: DriverIO[A], f: Throwable => DriverIO[A]) extends DriverOp[A] {
+    case class HandleErrorWith[A](fa: DriverIO[A], f: Throwable => DriverIO[A]) extends DriverOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.handleErrorWith(fa)(f)
     }
     case object Monotonic extends DriverOp[FiniteDuration] {
@@ -88,30 +88,30 @@ object driver { module =>
     case object Realtime extends DriverOp[FiniteDuration] {
       def visit[F[_]](v: Visitor[F]) = v.realTime
     }
-    final case class Suspend[A](hint: Sync.Type, thunk: () => A) extends DriverOp[A] {
+    case class Suspend[A](hint: Sync.Type, thunk: () => A) extends DriverOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.suspend(hint)(thunk())
     }
-    final case class ForceR[A, B](fa: DriverIO[A], fb: DriverIO[B]) extends DriverOp[B] {
+    case class ForceR[A, B](fa: DriverIO[A], fb: DriverIO[B]) extends DriverOp[B] {
       def visit[F[_]](v: Visitor[F]) = v.forceR(fa)(fb)
     }
-    final case class Uncancelable[A](body: Poll[DriverIO] => DriverIO[A]) extends DriverOp[A] {
+    case class Uncancelable[A](body: Poll[DriverIO] => DriverIO[A]) extends DriverOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.uncancelable(body)
     }
-    final case class Poll1[A](poll: Any, fa: DriverIO[A]) extends DriverOp[A] {
+    case class Poll1[A](poll: Any, fa: DriverIO[A]) extends DriverOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.poll(poll, fa)
     }
     case object Canceled extends DriverOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.canceled
     }
-    final case class OnCancel[A](fa: DriverIO[A], fin: DriverIO[Unit]) extends DriverOp[A] {
+    case class OnCancel[A](fa: DriverIO[A], fin: DriverIO[Unit]) extends DriverOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.onCancel(fa, fin)
     }
 
     // Driver-specific operations.
-    final case class AcceptsURL(a: String) extends DriverOp[Boolean] {
+    case class AcceptsURL(a: String) extends DriverOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.acceptsURL(a)
     }
-    final case class Connect(a: String, b: Properties) extends DriverOp[Connection] {
+    case class Connect(a: String, b: Properties) extends DriverOp[Connection] {
       def visit[F[_]](v: Visitor[F]) = v.connect(a, b)
     }
     case object GetMajorVersion extends DriverOp[Int] {
@@ -123,7 +123,7 @@ object driver { module =>
     case object GetParentLogger extends DriverOp[Logger] {
       def visit[F[_]](v: Visitor[F]) = v.getParentLogger
     }
-    final case class GetPropertyInfo(a: String, b: Properties) extends DriverOp[Array[DriverPropertyInfo]] {
+    case class GetPropertyInfo(a: String, b: Properties) extends DriverOp[Array[DriverPropertyInfo]] {
       def visit[F[_]](v: Visitor[F]) = v.getPropertyInfo(a, b)
     }
     case object JdbcCompliant extends DriverOp[Boolean] {
@@ -137,7 +137,7 @@ object driver { module =>
   val unit: DriverIO[Unit] = FF.pure[DriverOp, Unit](())
   def pure[A](a: A): DriverIO[A] = FF.pure[DriverOp, A](a)
   def raw[A](f: Driver => A): DriverIO[A] = FF.liftF(Raw(f))
-  def embed[F[_], J, A](j: J, fa: FF[F, A])(implicit ev: Embeddable[F, J]): FF[DriverOp, A] =
+  def embed[F[_], J, A](j: J, fa: FF[F, A])(using ev: Embeddable[F, J]): FF[DriverOp, A] =
     FF.liftF(Embed(ev.embed(j, fa)))
   def raiseError[A](err: Throwable): DriverIO[A] = FF.liftF[DriverOp, A](RaiseError(err))
   def handleErrorWith[A](fa: DriverIO[A])(f: Throwable => DriverIO[A]): DriverIO[A] =
@@ -166,7 +166,7 @@ object driver { module =>
   private val monad = FF.catsFreeMonadForFree[DriverOp]
 
   // Typeclass instances for DriverIO
-  implicit val SyncDriverIO: Sync[DriverIO] =
+  given SyncDriverIO: Sync[DriverIO] =
     new Sync[DriverIO] {
       override val rootCancelScope = CancelScope.Cancelable
       override def pure[A](x: A): DriverIO[A] = monad.pure(x)
@@ -185,7 +185,7 @@ object driver { module =>
       override def onCancel[A](fa: DriverIO[A], fin: DriverIO[Unit]): DriverIO[A] = module.onCancel(fa, fin)
     }
 
-  implicit def MonoidDriverIO[A](implicit M: Monoid[A]): Monoid[DriverIO[A]] =
+  given MonoidDriverIO[A](using M: Monoid[A]): Monoid[DriverIO[A]] =
     new Monoid[DriverIO[A]] {
       override val empty = monad.pure(M.empty)
       override def combine(x: DriverIO[A], y: DriverIO[A]) =

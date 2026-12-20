@@ -110,16 +110,16 @@ object MySQLCheckSuite extends MySQLDatabaseSpec {
     assertTrue(result.isLeft)
   }
 
-  sealed abstract class DatabaseType(val value: String) extends Product with Serializable
+  enum DatabaseType(val value: String) {
+    case Date extends DatabaseType("DATE")
+    case Int extends DatabaseType("INT")
+    case Timestamp extends DatabaseType("TIMESTAMP")
+    case TimestampTZ extends DatabaseType("TIMESTAMPTZ")
+    case Text extends DatabaseType("TEXT")
+    case Time extends DatabaseType("TIME")
+  }
   object DatabaseType {
-    case object Date extends DatabaseType("DATE")
-    case object Int extends DatabaseType("INT")
-    case object Timestamp extends DatabaseType("TIMESTAMP")
-    case object TimestampTZ extends DatabaseType("TIMESTAMPTZ")
-    case object Text extends DatabaseType("TEXT")
-    case object Time extends DatabaseType("TIME")
-
-    implicit val ordering: Ordering[DatabaseType] = Ordering.by(_.value)
+    given Ordering[DatabaseType] = Ordering.by(_.value)
 
     val all = SortedSet(Date, Int, Timestamp, TimestampTZ, Text, Time)
   }

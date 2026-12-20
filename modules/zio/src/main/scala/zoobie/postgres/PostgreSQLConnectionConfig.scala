@@ -6,7 +6,7 @@ import java.util.Properties
  * @param properties
  *   additional driver properties, these override any defaults
  */
-final case class PostgreSQLConnectionConfig(
+case class PostgreSQLConnectionConfig(
   host: String,
   port: Int = 5432,
   database: String,

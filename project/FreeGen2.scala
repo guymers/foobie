@@ -34,6 +34,7 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
   // These Java classes will have non-Java names in our generated code
   val ClassBoolean = classOf[Boolean]
   val ClassByte = classOf[Byte]
+  val ClassChar = classOf[Char]
   val ClassShort = classOf[Short]
   val ClassInt = classOf[Int]
   val ClassLong = classOf[Long]
@@ -45,7 +46,7 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
   def tparams(t: Type): List[String] = t match {
     case t: GenericArrayType => tparams(t.getGenericComponentType)
     case t: ParameterizedType => t.getActualTypeArguments.toList.flatMap(tparams)
-    case t: TypeVariable[_] => List(t.toString)
+    case t: TypeVariable[?] => List(t.toString)
     case _ => Nil
   }
 
@@ -55,21 +56,22 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
       s"${toScalaType(t.getRawType)}${t.getActualTypeArguments.map(toScalaType).mkString("[", ", ", "]")}"
     case t: WildcardType =>
       t.getUpperBounds.toList.filterNot(_ == classOf[Object]) match {
-        case (c: Class[_]) :: Nil => s"? <: ${c.getName}"
+        case (c: Class[?]) :: Nil => s"? <: ${c.getName}"
         case Nil => "?"
         case cs => sys.error("unhandled upper bounds: " + cs)
       }
-    case t: TypeVariable[_] => t.toString
+    case t: TypeVariable[?] => t.toString
     case ClassVoid => "Unit"
     case ClassBoolean => "Boolean"
     case ClassByte => "Byte"
+    case ClassChar => "Char"
     case ClassShort => "Short"
     case ClassInt => "Int"
     case ClassLong => "Long"
     case ClassFloat => "Float"
     case ClassDouble => "Double"
     case ClassObject => "AnyRef"
-    case x: Class[_] =>
+    case x: Class[?] =>
       if (x.isArray) {
         s"Array[${toScalaType(x.getComponentType)}]"
       } else if (x.getName == "java.util.Map") {
@@ -116,7 +118,7 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
     def ctor(opname: String): String =
       ((cparams match {
         case Nil => s"|case object $cname"
-        case ps => s"|final case class $cname$ctparams(${cargs.mkString(", ")})"
+        case ps => s"|case class $cname$ctparams(${cargs.mkString(", ")})"
       }) + s""" extends ${opname}[$ret] {
         |      def visit[F[_]](v: Visitor[F]) = v.$mname${if (args.isEmpty) "" else s"($args)"}
         |    }""").trim.stripMargin
@@ -170,19 +172,20 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
       .filterNot(_.getName == "java.lang.AutoCloseable") // not available in jdk1.6
       .filterNot(_.getName == "java.lang.Object") // we don't want .equals, etc.
 
-  implicit class MethodOps(m: Method) {
+  extension (m: Method) {
     def isStatic: Boolean =
       (m.getModifiers & Modifier.STATIC) != 0
   }
 
-  // All non-deprecated methods for this class and any superclasses/interfaces
+  // All non-deprecated public methods for this class and any superclasses/interfaces
   def methods(c: Class[?]): List[Method] =
     closure(c).flatMap(_.getDeclaredMethods.toList).distinct
+      .filter(m => Modifier.isPublic(m.getModifiers))
       .filterNot(_.isStatic)
       .filter(_.getAnnotation(classOf[Deprecated]) == null)
 
   // Ctor values for all methods in of A plus superclasses, interfaces, etc.
-  def ctors[A](implicit ev: ClassTag[A]): List[Ctor] =
+  def ctors[A](using ev: ClassTag[A]): List[Ctor] =
     methods(ev.runtimeClass).groupBy(_.getName).toList.flatMap { case (n, ms) =>
       ms.sortBy(_.getGenericParameterTypes.map(toScalaType).mkString(",")).zipWithIndex.map {
         case (m, i) => Ctor(m, i)
@@ -198,7 +201,7 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
   }
 
   // All types referenced by all methods on A, superclasses, interfaces, etc.
-  def imports[A](implicit ev: ClassTag[A]): List[String] = {
+  def imports[A](using ev: ClassTag[A]): List[String] = {
     (renameImport(ev.runtimeClass) :: ctors.map(_.method).flatMap { m =>
       m.getReturnType :: m.getParameterTypes.toList
     }.map { t =>
@@ -214,7 +217,7 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
   }
 
   // The algebra module for A
-  def module[A](implicit ev: ClassTag[A]): String = {
+  def module[A](using ev: ClassTag[A]): String = {
     val oname = ev.runtimeClass.getSimpleName // original name, without name mapping
     val sname = toScalaType(ev.runtimeClass)
     val opname = s"${oname}Op"
@@ -252,7 +255,7 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
     |  object ${opname} {
     |
     |    // Given a $sname we can embed a ${ioname} program in any algebra that understands embedding.
-    |    implicit val ${opname}Embeddable: Embeddable[${opname}, ${sname}] =
+    |    given ${opname}Embeddable: Embeddable[${opname}, ${sname}] =
     |      new Embeddable[${opname}, ${sname}] {
     |        def embed[A](j: ${sname}, fa: FF[${opname}, A]) = Embedded.${oname}(j, fa)
     |      }
@@ -283,16 +286,16 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
     |    }
     |
     |    // Common operations for all algebras.
-    |    final case class Raw[A](f: $sname => A) extends ${opname}[A] {
+    |    case class Raw[A](f: $sname => A) extends ${opname}[A] {
     |      def visit[F[_]](v: Visitor[F]) = v.raw(f)
     |    }
-    |    final case class Embed[A](e: Embedded[A]) extends ${opname}[A] {
+    |    case class Embed[A](e: Embedded[A]) extends ${opname}[A] {
     |      def visit[F[_]](v: Visitor[F]) = v.embed(e)
     |    }
-    |    final case class RaiseError[A](e: Throwable) extends ${opname}[A] {
+    |    case class RaiseError[A](e: Throwable) extends ${opname}[A] {
     |      def visit[F[_]](v: Visitor[F]) = v.raiseError(e)
     |    }
-    |    final case class HandleErrorWith[A](fa: ${ioname}[A], f: Throwable => ${ioname}[A]) extends ${opname}[A] {
+    |    case class HandleErrorWith[A](fa: ${ioname}[A], f: Throwable => ${ioname}[A]) extends ${opname}[A] {
     |      def visit[F[_]](v: Visitor[F]) = v.handleErrorWith(fa)(f)
     |    }
     |    case object Monotonic extends ${opname}[FiniteDuration] {
@@ -301,22 +304,22 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
     |    case object Realtime extends ${opname}[FiniteDuration] {
     |      def visit[F[_]](v: Visitor[F]) = v.realTime
     |    }
-    |    final case class Suspend[A](hint: Sync.Type, thunk: () => A) extends ${opname}[A] {
+    |    case class Suspend[A](hint: Sync.Type, thunk: () => A) extends ${opname}[A] {
     |      def visit[F[_]](v: Visitor[F]) = v.suspend(hint)(thunk())
     |    }
-    |    final case class ForceR[A, B](fa: ${ioname}[A], fb: ${ioname}[B]) extends ${opname}[B] {
+    |    case class ForceR[A, B](fa: ${ioname}[A], fb: ${ioname}[B]) extends ${opname}[B] {
     |      def visit[F[_]](v: Visitor[F]) = v.forceR(fa)(fb)
     |    }
-    |    final case class Uncancelable[A](body: Poll[${ioname}] => ${ioname}[A]) extends ${opname}[A] {
+    |    case class Uncancelable[A](body: Poll[${ioname}] => ${ioname}[A]) extends ${opname}[A] {
     |      def visit[F[_]](v: Visitor[F]) = v.uncancelable(body)
     |    }
-    |    final case class Poll1[A](poll: Any, fa: ${ioname}[A]) extends ${opname}[A] {
+    |    case class Poll1[A](poll: Any, fa: ${ioname}[A]) extends ${opname}[A] {
     |      def visit[F[_]](v: Visitor[F]) = v.poll(poll, fa)
     |    }
     |    case object Canceled extends ${opname}[Unit] {
     |      def visit[F[_]](v: Visitor[F]) = v.canceled
     |    }
-    |    final case class OnCancel[A](fa: ${ioname}[A], fin: ${ioname}[Unit]) extends ${opname}[A] {
+    |    case class OnCancel[A](fa: ${ioname}[A], fin: ${ioname}[Unit]) extends ${opname}[A] {
     |      def visit[F[_]](v: Visitor[F]) = v.onCancel(fa, fin)
     |    }
     |
@@ -330,7 +333,7 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
     |  val unit: ${ioname}[Unit] = FF.pure[${opname}, Unit](())
     |  def pure[A](a: A): ${ioname}[A] = FF.pure[${opname}, A](a)
     |  def raw[A](f: $sname => A): ${ioname}[A] = FF.liftF(Raw(f))
-    |  def embed[F[_], J, A](j: J, fa: FF[F, A])(implicit ev: Embeddable[F, J]): FF[${opname}, A] = FF.liftF(Embed(ev.embed(j, fa)))
+    |  def embed[F[_], J, A](j: J, fa: FF[F, A])(using ev: Embeddable[F, J]): FF[${opname}, A] = FF.liftF(Embed(ev.embed(j, fa)))
     |  def raiseError[A](err: Throwable): ${ioname}[A] = FF.liftF[${opname}, A](RaiseError(err))
     |  def handleErrorWith[A](fa: ${ioname}[A])(f: Throwable => ${ioname}[A]): ${ioname}[A] = FF.liftF[${opname}, A](HandleErrorWith(fa, f))
     |  val monotonic = FF.liftF[${opname}, FiniteDuration](Monotonic)
@@ -351,7 +354,7 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
     |  private val monad = FF.catsFreeMonadForFree[${opname}]
     |
     |  // Typeclass instances for ${ioname}
-    |  implicit val Sync${ioname}: Sync[${ioname}] =
+    |  given Sync${ioname}: Sync[${ioname}] =
     |    new Sync[${ioname}] {
     |      override val rootCancelScope = CancelScope.Cancelable
     |      override def pure[A](x: A): ${ioname}[A] = monad.pure(x)
@@ -369,7 +372,7 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
     |      override def onCancel[A](fa: ${ioname}[A], fin: ${ioname}[Unit]): ${ioname}[A] = module.onCancel(fa, fin)
     |    }
     |
-    |  implicit def Monoid${ioname}[A](implicit M: Monoid[A]): Monoid[${ioname}[A]] =
+    |  given Monoid${ioname}[A](using M: Monoid[A]): Monoid[${ioname}[A]] =
     |    new Monoid[${ioname}[A]] {
     |      override val empty = monad.pure(M.empty)
     |      override def combine(x: ${ioname}[A], y: ${ioname}[A]) =
@@ -379,9 +382,9 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
     |""".trim.stripMargin
   }
 
-  def embed[A](implicit ev: ClassTag[A]): String = {
+  def embed[A](using ev: ClassTag[A]): String = {
     val sname = ev.runtimeClass.getSimpleName
-    s"final case class $sname[A](j: ${ev.runtimeClass.getName}, fa: ${sname}IO[A]) extends Embedded[A]"
+    s"case class $sname[A](j: ${ev.runtimeClass.getName}, fa: ${sname}IO[A]) extends Embedded[A]"
   }
 
   // Import for the IO type for a carrer type, with renaming
@@ -416,7 +419,7 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
      |}
      |""".trim.stripMargin
 
-  def interp[A](implicit ev: ClassTag[A]): String = {
+  def interp[A](using ev: ClassTag[A]): String = {
     val oname = ev.runtimeClass.getSimpleName // original name, without name mapping
     val sname = toScalaType(ev.runtimeClass)
     val opname = s"${oname}Op"
@@ -427,7 +430,7 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
     val klesA = kles("A")
     val klesUnit = kles("Unit")
     s"""
-       |  trait ${oname}Interpreter extends ${oname}Op.Visitor[Kleisli[M, $sname, *]] {
+       |  trait ${oname}Interpreter extends ${oname}Op.Visitor[[A] =>> Kleisli[M, $sname, A]] {
        |
        |    // common operations delegate to outer interpreter
        |    override def raw[A](f: ${sname} => A): $klesA = outer.raw(f)
@@ -459,7 +462,7 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
     val opname = s"${oname}Op"
     val ioname = s"${oname}IO"
     val mname = oname.toLowerCase
-    s"lazy val ${oname}Interpreter: ${opname} ~> Kleisli[M, $sname, *] = new ${oname}Interpreter { }"
+    s"lazy val ${oname}Interpreter: ${opname} ~> ([A] =>> Kleisli[M, $sname, A]) = new ${oname}Interpreter { }"
   }
 
   // template for a kleisli interpreter
@@ -483,11 +486,11 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
       |${managed.map(_.getSimpleName).map(c => s"import ${pkg}.${c.toLowerCase}.{ ${c}IO, ${c}Op }").mkString("\n")}
       |
       |object KleisliInterpreter {
-      |  def apply[M[_]](implicit M: Sync[M]): KleisliInterpreter[M] = new KleisliInterpreter[M]
+      |  def apply[M[_]](using Sync[M]): KleisliInterpreter[M] = new KleisliInterpreter[M]
       |}
       |
       |// Family of interpreters into Kleisli arrows for some monad M.
-      |class KleisliInterpreter[M[_]](implicit val syncM: Sync[M]) { outer =>
+      |class KleisliInterpreter[M[_]](using val syncM: Sync[M]) { outer =>
       |
       |  // The ${managed.length} interpreters, with definitions below. These can be overridden to customize behavior.
       |  ${managed.map(interpreterDef).mkString("\n  ")}
@@ -511,20 +514,20 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
       |  def canceled[J]: Kleisli[M, J, Unit] = Kleisli(_ => syncM.canceled)
       |
       |  // for operations using free structures we call the interpreter recursively
-      |  def handleErrorWith[G[_], J, A](interpreter: G ~> Kleisli[M, J, *])(fa: Free[G, A])(f: Throwable => Free[G, A]): Kleisli[M, J, A] = Kleisli { j =>
+      |  def handleErrorWith[G[_], J, A](interpreter: G ~> ([X] =>> Kleisli[M, J, X]))(fa: Free[G, A])(f: Throwable => Free[G, A]): Kleisli[M, J, A] = Kleisli { j =>
       |    syncM.handleErrorWith(fa.foldMap(interpreter).run(j))(f.andThen(_.foldMap(interpreter).run(j)))
       |  }
-      |  def forceR[G[_], J, A, B](interpreter: G ~> Kleisli[M, J, *])(fa: Free[G, A])(fb: Free[G, B]): Kleisli[M, J, B] = Kleisli { j =>
+      |  def forceR[G[_], J, A, B](interpreter: G ~> ([X] =>> Kleisli[M, J, X]))(fa: Free[G, A])(fb: Free[G, B]): Kleisli[M, J, B] = Kleisli { j =>
       |    syncM.forceR(fa.foldMap(interpreter).run(j))(fb.foldMap(interpreter).run(j))
       |  }
-      |  def uncancelable[G[_], J, A](interpreter: G ~> Kleisli[M, J, *], capture: Poll[M] => Poll[Free[G, *]])(body: Poll[Free[G, *]] => Free[G, A]): Kleisli[M, J, A] = Kleisli { j =>
+      |  def uncancelable[G[_], J, A](interpreter: G ~> ([X] =>> Kleisli[M, J, X]), capture: Poll[M] => Poll[[X] =>> Free[G, X]])(body: Poll[[X] =>> Free[G, X]] => Free[G, A]): Kleisli[M, J, A] = Kleisli { j =>
       |    syncM.uncancelable(body.compose(capture).andThen(_.foldMap(interpreter).run(j)))
       |  }
       |  @SuppressWarnings(Array("org.wartremover.warts.AsInstanceOf"))
-      |  def poll[G[_], J, A](interpreter: G ~> Kleisli[M, J, *])(mpoll: Any, fa: Free[G, A]): Kleisli[M, J, A] = Kleisli { j =>
+      |  def poll[G[_], J, A](interpreter: G ~> ([X] =>> Kleisli[M, J, X]))(mpoll: Any, fa: Free[G, A]): Kleisli[M, J, A] = Kleisli { j =>
       |    mpoll.asInstanceOf[Poll[M]].apply(fa.foldMap(interpreter).run(j))
       |  }
-      |  def onCancel[G[_], J, A](interpreter: G ~> Kleisli[M, J, *])(fa: Free[G, A], fin: Free[G, Unit]): Kleisli[M, J, A] = Kleisli { j =>
+      |  def onCancel[G[_], J, A](interpreter: G ~> ([X] =>> Kleisli[M, J, X]))(fa: Free[G, A], fin: Free[G, Unit]): Kleisli[M, J, A] = Kleisli { j =>
       |    syncM.onCancel(fa.foldMap(interpreter).run(j), fin.foldMap(interpreter).run(j))
       |  }
       |  def embed[J, A](e: Embedded[A]): Kleisli[M, J, A] = e match {

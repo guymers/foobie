@@ -25,11 +25,11 @@ object DatabaseError {
 
   sealed trait Connection extends DatabaseError
   object Connection {
-    final case class Transient(
+    case class Transient(
       cause: SQLTransientConnectionException,
     ) extends DatabaseError(cause.getMessage, Some(cause)) with Connection
 
-    final case class Rejected(
+    case class Rejected(
       queueSize: Int,
     ) extends DatabaseError(
         if (queueSize <= 0) "No connection available, all connections are in use or being created"
@@ -40,7 +40,7 @@ object DatabaseError {
         None,
       ) with Connection
 
-    final case class Closed() extends DatabaseError("Connection pool is closed", None) with Connection
+    case class Closed() extends DatabaseError("Connection pool is closed", None) with Connection
 
     @SuppressWarnings(Array("org.wartremover.warts.PartialFunctionApply", "org.wartremover.warts.Throw"))
     def apply(t: Throwable): DatabaseError.Connection = t match {
@@ -57,11 +57,11 @@ object DatabaseError {
 
   sealed trait Utilization extends DatabaseError
   object Utilization {
-    final case class Invariant(e: InvariantViolation) extends DatabaseError(e.getMessage, Some(e)) with Utilization
-    final case class SQL(e: SQLException) extends DatabaseError(e.getMessage, Some(e)) with Utilization
+    case class Invariant(e: InvariantViolation) extends DatabaseError(e.getMessage, Some(e)) with Utilization
+    case class SQL(e: SQLException) extends DatabaseError(e.getMessage, Some(e)) with Utilization
   }
 
-  final case class Unhandled(
+  case class Unhandled(
     cause: Throwable,
   ) extends DatabaseError("Unhandled database error", Some(cause)) with Connection with Utilization
 }

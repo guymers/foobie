@@ -7,20 +7,15 @@ val circeVersion = "0.14.17"
 val fs2Version = "3.16.0"
 val h2Version = "2.5.252"
 val hikariVersion = "7.1.0"
-val magnoliaVersion = "1.1.10"
 val munitVersion = "1.3.7"
 val mysqlVersion = "26.10.0"
 val postgisVersion = "2025.1.1"
 val postgresVersion = "42.7.15"
 val scalatestVersion = "3.2.20"
-val shapelessVersion = "2.3.12"
 val slf4jVersion = "2.0.20"
 val weaverVersion = "0.8.4"
 val zioInteropCats = "23.1.0.15"
 val zioVersion = "2.1.27"
-
-val Scala213 = "2.13.18"
-val Scala3 = "3.3.9"
 
 organization := "io.github.guymers"
 homepage := Some(uri("https://github.com/guymers/foobie"))
@@ -30,95 +25,57 @@ developers := List(
 )
 ThisBuild / scmInfo := Some(ScmInfo(uri("https://github.com/guymers/foobie"), "git@github.com:guymers/foobie.git"))
 
+scalaVersion := "3.3.9"
+versionScheme := Some("pvp")
+
+// need to stay on an LTS version
+dependencyUpdatesFilter -= moduleFilter(organization = "org.scala-lang", name = "scala3-library")
+
+scalacOptions ++= Seq(
+  "-deprecation",
+  "-encoding", "UTF-8",
+  "-explain",
+  "-explain-types",
+  "-feature",
+  "-language:adhocExtensions",
+  "-no-indent",
+  "-release", "17",
+  "-source:future",
+  "-unchecked",
+  "-Wconf:name=PatternMatchExhaustivity:error",
+  "-Wnonunit-statement",
+  "-Wunused:all",
+  "-Wvalue-discard",
+)
+
+Compile / console / scalacOptions ~= filterScalacConsoleOpts
+Test / console / scalacOptions ~= filterScalacConsoleOpts
+
+Compile / doc / scalacOptions ++= Seq(
+  "-groups",
+  "-sourcepath", (LocalRootProject / baseDirectory).value.getAbsolutePath,
+  "-doc-source-url", "https://github.com/guymers/foobie/blob/v" + version.value + "€{FILE_PATH}.scala"
+)
+
 // Maven Central requires a javadoc jar, but it does not need to have any content
 Compile / packageDoc / mappings := Seq.empty
 
-lazy val commonSettings = Seq(
-  scalaVersion := Scala213,
-  crossScalaVersions := Seq(Scala213, Scala3),
-  versionScheme := Some("pvp"),
-
-  scalacOptions ++= Seq(
-    "-deprecation",
-    "-encoding", "UTF-8",
-    "-feature",
-    "-release", "17",
-    "-unchecked",
-  ),
-  scalacOptions ++= (CrossVersion.partialVersion(scalaVersion.value) match {
-    case Some((2, _)) => Seq(
-      "-explaintypes",
-      "-language:existentials",
-      "-language:higherKinds",
-      "-Xsource:3",
-      "-Xsource-features:eta-expand-always",
-    )
-    case Some((3, _)) => Seq(
-      "-explain",
-      "-explain-types",
-      "-language:adhocExtensions",
-      "-no-indent",
-      "-source:future",
-      "-Ykind-projector",
-    )
-    case _ => Seq.empty
-  }),
-  scalacOptions ++= (CrossVersion.partialVersion(scalaVersion.value) match {
-    case Some((2, 13)) => Seq(
-      "-Vimplicits",
-      "-Vtype-diffs",
-      "-Wconf:cat=scala3-migration:silent", // these warnings dont stop compiling under Scala 3
-      "-Wdead-code",
-      "-Wextra-implicit",
-      "-Wnonunit-statement",
-      "-Wnumeric-widen",
-      "-Woctal-literal",
-      "-Wunused:_",
-      "-Wperformance",
-      "-Wvalue-discard",
-      "-Xlint:_,-byname-implicit", // exclude byname-implicit https://github.com/scala/bug/issues/12072
-    )
-    case _ => Seq(
-      "-Wnonunit-statement",
-      "-Wunused:all",
-      "-Wvalue-discard"
-    )
-  }),
-  Test / scalacOptions --= Seq("-Wperformance"),
-
-  Compile / console / scalacOptions ~= filterScalacConsoleOpts,
-  Test / console / scalacOptions ~= filterScalacConsoleOpts,
-
-  Compile / doc / scalacOptions ++= Seq(
-    "-groups",
-    "-sourcepath", (LocalRootProject / baseDirectory).value.getAbsolutePath,
-    "-doc-source-url", "https://github.com/guymers/foobie/blob/v" + version.value + "€{FILE_PATH}.scala"
-  ),
-
-  libraryDependencies ++= (CrossVersion.partialVersion(scalaVersion.value) match {
-    case Some((2, _)) => Seq(compilerPlugin(("org.typelevel" % "kind-projector" % "0.13.4").cross(CrossVersion.full)))
-    case _ => Seq.empty
-  }),
-
-  Compile / compile / wartremoverErrors := (CrossVersion.partialVersion(scalaVersion.value) match {
-    case Some((2, _)) => Warts.all
-    case _ => Seq.empty // increases Scala 3 compile times 10x
-  }),
-  Compile / compile / wartremoverErrors --= Seq(
-    Wart.Any,
-    Wart.DefaultArguments,
-    Wart.Equals,
-    Wart.ImplicitConversion, // TODO remove
-    Wart.ImplicitParameter,
-    Wart.Nothing,
-    Wart.Overloading,
-    Wart.PublicInference,
-  ),
-  Test / compile / wartremoverErrors := Seq(
-    Wart.NonUnitStatements,
-    Wart.Null,
-    Wart.Return,
-  ),
+Compile / compile / wartremoverErrors := Warts.all
+Compile / compile / wartremoverErrors --= Seq(
+  Wart.Any,
+  Wart.DefaultArguments,
+  Wart.Equals,
+  Wart.FinalCaseClass,
+  Wart.ImplicitParameter,
+  Wart.LeakingSealed,
+  Wart.Nothing,
+  Wart.Overloading,
+  Wart.PublicInference,
+)
+Test / compile / wartremoverErrors := Seq(
+  Wart.NonUnitStatements,
+  Wart.Null,
+  Wart.Return,
 )
 
 Global / excludeLintKeys += mimaPreviousArtifacts
@@ -136,14 +93,12 @@ def filterScalacConsoleOpts(options: Seq[String]) = {
 
 def module(name: String) = Project(name, file(s"modules/$name"))
   .settings(moduleName := s"foobie-$name")
-  .settings(commonSettings)
   .settings(
     mimaPreviousArtifacts := previousStableVersion.value.map(organization.value %% moduleName.value % _).toSet
   )
 
 def moduleIT(name: String) = Project(s"$name-it", file(s"modules/$name-it"))
   .settings(moduleName := s"foobie-$name-it")
-  .settings(commonSettings)
   .settings(
     publish / skip := true,
     Test / fork := true,
@@ -158,7 +113,6 @@ def moduleIT(name: String) = Project(s"$name-it", file(s"modules/$name-it"))
   .disablePlugins(MimaPlugin)
 
 lazy val foobie = project.in(file("."))
-  .settings(commonSettings)
   .settings(noPublishSettings)
   .settings(
     addCommandAlias("testUnit", ";modules/test"),
@@ -170,7 +124,6 @@ lazy val foobie = project.in(file("."))
   )
 
 lazy val modules = project.in(file("project/.root"))
-  .settings(commonSettings)
   .settings(noPublishSettings)
   .aggregate(
     free, core,
@@ -183,7 +136,6 @@ lazy val modules = project.in(file("project/.root"))
   .disablePlugins(MimaPlugin)
 
 lazy val integrationTests = project.in(file("project/.root-integration"))
-  .settings(commonSettings)
   .settings(noPublishSettings)
   .aggregate(`zio-it`)
 
@@ -195,10 +147,6 @@ lazy val free = module("free")
       "org.typelevel" %% "cats-free" % catsVersion,
       "org.typelevel" %% "cats-effect-kernel" % catsEffectVersion,
     ),
-    libraryDependencies ++= (CrossVersion.partialVersion(scalaVersion.value) match {
-      case Some((2, _)) => Seq(scalaOrganization.value %  "scala-reflect" % scalaVersion.value) // for macros
-      case _ => Seq.empty
-    }),
     freeGen2Dir := (Compile / scalaSource).value / "doobie" / "free",
     freeGen2Package := "doobie.free",
     freeGen2Classes := List[Class[?]](
@@ -232,13 +180,6 @@ lazy val core = module("core")
       "dev.zio" %% "zio-test" % zioVersion % Test,
       "dev.zio" %% "zio-test-sbt" % zioVersion % Test,
     ),
-    libraryDependencies ++= (CrossVersion.partialVersion(scalaVersion.value) match {
-      case Some((2, _)) => Seq(
-        "com.softwaremill.magnolia1_2" %% "magnolia" % magnoliaVersion,
-        "com.chuusai" %% "shapeless" % shapelessVersion % Test,
-      )
-      case _ => Seq.empty
-    }),
   )
   .dependsOn(free)
 
@@ -252,10 +193,6 @@ lazy val postgres = module("postgres")
       "dev.zio" %% "zio-test" % zioVersion % Test,
       "dev.zio" %% "zio-test-sbt" % zioVersion % Test,
     ),
-    libraryDependencies ++= (CrossVersion.partialVersion(scalaVersion.value) match {
-      case Some((2, _)) => Seq("com.chuusai" %% "shapeless" % shapelessVersion)
-      case _ => Seq.empty
-    }),
     freeGen2Dir := (Compile / scalaSource).value / "doobie" / "postgres" / "free",
     freeGen2Package := "doobie.postgres.free",
     freeGen2Classes := List[Class[?]](
@@ -378,7 +315,6 @@ lazy val `zio-it` = moduleIT("zio")
   .dependsOn(zio, postgres)
 
 lazy val example = project.in(file("modules/example"))
-  .settings(commonSettings)
   .settings(noPublishSettings)
   .settings(Compile / compile / wartremoverErrors := Nil)
   .settings(Test / compile / wartremoverErrors := Nil)
@@ -391,7 +327,6 @@ lazy val example = project.in(file("modules/example"))
   .dependsOn(core, postgres, scalatest, hikari)
 
 lazy val bench = project.in(file("modules/bench"))
-  .settings(commonSettings)
   .settings(noPublishSettings)
   .settings(Compile / compile / wartremoverErrors := Nil)
   .settings(mimaPreviousArtifacts := Set.empty)

@@ -90,7 +90,7 @@ object preparedstatement {
   def addBatches[F[_]: Foldable, A: Write](fa: F[A]): PreparedStatementIO[Unit] =
     addBatchesIterable(fa.toIterable)
 
-  private def addBatchesIterable[A](fa: Iterable[A])(implicit W: Write[A]): PreparedStatementIO[Unit] =
+  private def addBatchesIterable[A](fa: Iterable[A])(using W: Write[A]): PreparedStatementIO[Unit] =
     FPS.raw { ps =>
       fa.foreach { a =>
         W.unsafeSet(ps, 1, a)
@@ -140,7 +140,7 @@ object preparedstatement {
    * `JdbcMeta` with the `JdbcMeta` provided by a `Write` instance.
    * @group Metadata
    */
-  def getColumnMappings[A](implicit
+  def getColumnMappings[A](using
     A: Read[A],
   ): PreparedStatementIO[List[Ior[(Get[?], NullabilityKnown), ColumnMeta]]] =
     getColumnJdbcMeta.map(m => A.gets.toList.align(m))
@@ -184,7 +184,7 @@ object preparedstatement {
    * `JdbcMeta` with the `JdbcMeta` provided by a `Write` instance.
    * @group Metadata
    */
-  def getParameterMappings[A](implicit
+  def getParameterMappings[A](using
     A: Write[A],
   ): PreparedStatementIO[List[Ior[(Put[?], NullabilityKnown), ParameterMeta]]] =
     getParameterJdbcMeta.map(m => A.puts.toList.align(m))
@@ -229,7 +229,7 @@ object preparedstatement {
    * Set the given writable value.
    * @group Parameters
    */
-  def set[A](a: A)(implicit A: Write[A]): PreparedStatementIO[Unit] =
+  def set[A](a: A)(using A: Write[A]): PreparedStatementIO[Unit] =
     A.set(a)
 
   /** @group Properties */

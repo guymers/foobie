@@ -11,7 +11,7 @@ import net.postgis.jdbc.geometry.*
 import zio.test.Gen
 
 object PostgisGeometryInstanceSuite extends PostgisDatabaseSpec {
-  import doobie.postgis.instances.geometry.*
+  import doobie.postgis.instances.geometry.given
 
   private val genPoint = for {
     x <- Gen.double

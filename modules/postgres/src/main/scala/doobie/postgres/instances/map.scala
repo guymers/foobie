@@ -12,10 +12,10 @@ import scala.jdk.CollectionConverters.*
 object map {
 
   /** HSTORE maps to a java.util.Map[String, String]. */
-  implicit val hstoreMetaJava: Meta[JMap[String, String]] =
+  given hstoreMetaJava: Meta[JMap[String, String]] =
     Meta.Advanced.other[JMap[String, String]]("hstore")
 
   /** HSTORE maps to a Map[String, String]. */
-  implicit val hstoreMeta: Meta[Map[String, String]] =
+  given hstoreMeta: Meta[Map[String, String]] =
     hstoreMetaJava.timap[Map[String, String]](_.asScala.toMap)(_.asJava)
 }

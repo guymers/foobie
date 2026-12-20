@@ -31,7 +31,7 @@ object sqldata { module =>
   object SQLDataOp {
 
     // Given a SQLData we can embed a SQLDataIO program in any algebra that understands embedding.
-    implicit val SQLDataOpEmbeddable: Embeddable[SQLDataOp, SQLData] =
+    given SQLDataOpEmbeddable: Embeddable[SQLDataOp, SQLData] =
       new Embeddable[SQLDataOp, SQLData] {
         def embed[A](j: SQLData, fa: FF[SQLDataOp, A]) = Embedded.SQLData(j, fa)
       }
@@ -64,16 +64,16 @@ object sqldata { module =>
     }
 
     // Common operations for all algebras.
-    final case class Raw[A](f: SQLData => A) extends SQLDataOp[A] {
+    case class Raw[A](f: SQLData => A) extends SQLDataOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raw(f)
     }
-    final case class Embed[A](e: Embedded[A]) extends SQLDataOp[A] {
+    case class Embed[A](e: Embedded[A]) extends SQLDataOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.embed(e)
     }
-    final case class RaiseError[A](e: Throwable) extends SQLDataOp[A] {
+    case class RaiseError[A](e: Throwable) extends SQLDataOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raiseError(e)
     }
-    final case class HandleErrorWith[A](fa: SQLDataIO[A], f: Throwable => SQLDataIO[A]) extends SQLDataOp[A] {
+    case class HandleErrorWith[A](fa: SQLDataIO[A], f: Throwable => SQLDataIO[A]) extends SQLDataOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.handleErrorWith(fa)(f)
     }
     case object Monotonic extends SQLDataOp[FiniteDuration] {
@@ -82,22 +82,22 @@ object sqldata { module =>
     case object Realtime extends SQLDataOp[FiniteDuration] {
       def visit[F[_]](v: Visitor[F]) = v.realTime
     }
-    final case class Suspend[A](hint: Sync.Type, thunk: () => A) extends SQLDataOp[A] {
+    case class Suspend[A](hint: Sync.Type, thunk: () => A) extends SQLDataOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.suspend(hint)(thunk())
     }
-    final case class ForceR[A, B](fa: SQLDataIO[A], fb: SQLDataIO[B]) extends SQLDataOp[B] {
+    case class ForceR[A, B](fa: SQLDataIO[A], fb: SQLDataIO[B]) extends SQLDataOp[B] {
       def visit[F[_]](v: Visitor[F]) = v.forceR(fa)(fb)
     }
-    final case class Uncancelable[A](body: Poll[SQLDataIO] => SQLDataIO[A]) extends SQLDataOp[A] {
+    case class Uncancelable[A](body: Poll[SQLDataIO] => SQLDataIO[A]) extends SQLDataOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.uncancelable(body)
     }
-    final case class Poll1[A](poll: Any, fa: SQLDataIO[A]) extends SQLDataOp[A] {
+    case class Poll1[A](poll: Any, fa: SQLDataIO[A]) extends SQLDataOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.poll(poll, fa)
     }
     case object Canceled extends SQLDataOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.canceled
     }
-    final case class OnCancel[A](fa: SQLDataIO[A], fin: SQLDataIO[Unit]) extends SQLDataOp[A] {
+    case class OnCancel[A](fa: SQLDataIO[A], fin: SQLDataIO[Unit]) extends SQLDataOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.onCancel(fa, fin)
     }
 
@@ -105,10 +105,10 @@ object sqldata { module =>
     case object GetSQLTypeName extends SQLDataOp[String] {
       def visit[F[_]](v: Visitor[F]) = v.getSQLTypeName
     }
-    final case class ReadSQL(a: SQLInput, b: String) extends SQLDataOp[Unit] {
+    case class ReadSQL(a: SQLInput, b: String) extends SQLDataOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.readSQL(a, b)
     }
-    final case class WriteSQL(a: SQLOutput) extends SQLDataOp[Unit] {
+    case class WriteSQL(a: SQLOutput) extends SQLDataOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeSQL(a)
     }
 
@@ -119,7 +119,7 @@ object sqldata { module =>
   val unit: SQLDataIO[Unit] = FF.pure[SQLDataOp, Unit](())
   def pure[A](a: A): SQLDataIO[A] = FF.pure[SQLDataOp, A](a)
   def raw[A](f: SQLData => A): SQLDataIO[A] = FF.liftF(Raw(f))
-  def embed[F[_], J, A](j: J, fa: FF[F, A])(implicit ev: Embeddable[F, J]): FF[SQLDataOp, A] =
+  def embed[F[_], J, A](j: J, fa: FF[F, A])(using ev: Embeddable[F, J]): FF[SQLDataOp, A] =
     FF.liftF(Embed(ev.embed(j, fa)))
   def raiseError[A](err: Throwable): SQLDataIO[A] = FF.liftF[SQLDataOp, A](RaiseError(err))
   def handleErrorWith[A](fa: SQLDataIO[A])(f: Throwable => SQLDataIO[A]): SQLDataIO[A] =
@@ -144,7 +144,7 @@ object sqldata { module =>
   private val monad = FF.catsFreeMonadForFree[SQLDataOp]
 
   // Typeclass instances for SQLDataIO
-  implicit val SyncSQLDataIO: Sync[SQLDataIO] =
+  given SyncSQLDataIO: Sync[SQLDataIO] =
     new Sync[SQLDataIO] {
       override val rootCancelScope = CancelScope.Cancelable
       override def pure[A](x: A): SQLDataIO[A] = monad.pure(x)
@@ -163,7 +163,7 @@ object sqldata { module =>
       override def onCancel[A](fa: SQLDataIO[A], fin: SQLDataIO[Unit]): SQLDataIO[A] = module.onCancel(fa, fin)
     }
 
-  implicit def MonoidSQLDataIO[A](implicit M: Monoid[A]): Monoid[SQLDataIO[A]] =
+  given MonoidSQLDataIO[A](using M: Monoid[A]): Monoid[SQLDataIO[A]] =
     new Monoid[SQLDataIO[A]] {
       override val empty = monad.pure(M.empty)
       override def combine(x: SQLDataIO[A], y: SQLDataIO[A]) =

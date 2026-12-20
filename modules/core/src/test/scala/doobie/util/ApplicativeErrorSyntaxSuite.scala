@@ -134,7 +134,7 @@ object ApplicativeErrorSyntaxSuite extends ZIOSpecDefault {
       },
     ),
     suite("onSqlException")({
-      implicit val zioAE: ApplicativeError[Task, Throwable] = zio.interop.catz.core.monadErrorInstance[Any, Throwable]
+      given ApplicativeError[Task, Throwable] = zio.interop.catz.core.monadErrorInstance[Any, Throwable]
 
       test("do nothing on success") {
         for {

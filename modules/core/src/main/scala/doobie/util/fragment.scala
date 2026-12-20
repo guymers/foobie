@@ -39,7 +39,7 @@ object fragment {
 
     // Unfortunately we need to produce a Write for our list of elems, which is a bit of a grunt
     // but straightforward nonetheless. And it's stacksafe!
-    private implicit lazy val write: Write[elems.type] = {
+    private given write: Write[elems.type] = {
       import Elem.*
 
       new Write[elems.type] {
@@ -104,10 +104,10 @@ object fragment {
     /**
      * Construct a [[Query0]] from this fragment, with asserted row type `B`.
      */
-    def query[B](implicit R: Read[B]): Query0[B] = Query[elems.type, B](sql, pos).toQuery0(elems)
+    def query[B](using Read[B]): Query0[B] = Query[elems.type, B](sql, pos).toQuery0(elems)
 
     /** Construct an [[Update0]] from this fragment. */
-    def update: Update0 = Update[elems.type](sql, pos)(write).toUpdate0(elems)
+    def update: Update0 = Update[elems.type](sql, pos)(using write).toUpdate0(elems)
 
     override def toString =
       s"""Fragment("$sql")"""
@@ -200,7 +200,7 @@ object fragment {
       const0("")
 
     /** Statement fragments form a monoid. */
-    implicit val FragmentMonoid: Monoid[Fragment] =
+    given FragmentMonoid: Monoid[Fragment] =
       new Monoid[Fragment] {
         val empty = Fragment.empty
         def combine(a: Fragment, b: Fragment) = a ++ b
@@ -210,8 +210,8 @@ object fragment {
 
   sealed trait Elem
   object Elem {
-    final case class Arg[A](a: A, p: Put[A]) extends Elem
-    final case class Opt[A](a: Option[A], p: Put[A]) extends Elem
+    case class Arg[A](a: A, p: Put[A]) extends Elem
+    case class Opt[A](a: Option[A], p: Put[A]) extends Elem
   }
 
 }

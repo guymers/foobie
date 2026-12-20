@@ -6,7 +6,7 @@ package example
 
 import cats.effect.IO
 import cats.effect.IOApp
-import doobie.postgres.instances.geometric.*
+import doobie.postgres.instances.geometric.given
 import doobie.syntax.connectionio.*
 import doobie.syntax.string.*
 import doobie.util.Write
@@ -26,9 +26,9 @@ object PostgresPoint extends IOApp.Simple {
   // A custom Point type with a Meta instance xmapped from the PostgreSQL native type (which
   // would be weird to use directly in a data model). Note that the presence of this `Meta`
   // instance precludes mapping `Point` to two columns. If you want two mappings you need two types.
-  final case class Point(x: Double, y: Double)
+  case class Point(x: Double, y: Double)
   object Point {
-    implicit val PointType: Meta[Point] =
+    given Meta[Point] =
       Meta[PGpoint].timap(p => new Point(p.x, p.y))(p => new PGpoint(p.x, p.y))
   }
 

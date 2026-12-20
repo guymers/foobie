@@ -33,7 +33,7 @@ object clob { module =>
   object ClobOp {
 
     // Given a Clob we can embed a ClobIO program in any algebra that understands embedding.
-    implicit val ClobOpEmbeddable: Embeddable[ClobOp, Clob] =
+    given ClobOpEmbeddable: Embeddable[ClobOp, Clob] =
       new Embeddable[ClobOp, Clob] {
         def embed[A](j: Clob, fa: FF[ClobOp, A]) = Embedded.Clob(j, fa)
       }
@@ -76,16 +76,16 @@ object clob { module =>
     }
 
     // Common operations for all algebras.
-    final case class Raw[A](f: Clob => A) extends ClobOp[A] {
+    case class Raw[A](f: Clob => A) extends ClobOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raw(f)
     }
-    final case class Embed[A](e: Embedded[A]) extends ClobOp[A] {
+    case class Embed[A](e: Embedded[A]) extends ClobOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.embed(e)
     }
-    final case class RaiseError[A](e: Throwable) extends ClobOp[A] {
+    case class RaiseError[A](e: Throwable) extends ClobOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raiseError(e)
     }
-    final case class HandleErrorWith[A](fa: ClobIO[A], f: Throwable => ClobIO[A]) extends ClobOp[A] {
+    case class HandleErrorWith[A](fa: ClobIO[A], f: Throwable => ClobIO[A]) extends ClobOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.handleErrorWith(fa)(f)
     }
     case object Monotonic extends ClobOp[FiniteDuration] {
@@ -94,22 +94,22 @@ object clob { module =>
     case object Realtime extends ClobOp[FiniteDuration] {
       def visit[F[_]](v: Visitor[F]) = v.realTime
     }
-    final case class Suspend[A](hint: Sync.Type, thunk: () => A) extends ClobOp[A] {
+    case class Suspend[A](hint: Sync.Type, thunk: () => A) extends ClobOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.suspend(hint)(thunk())
     }
-    final case class ForceR[A, B](fa: ClobIO[A], fb: ClobIO[B]) extends ClobOp[B] {
+    case class ForceR[A, B](fa: ClobIO[A], fb: ClobIO[B]) extends ClobOp[B] {
       def visit[F[_]](v: Visitor[F]) = v.forceR(fa)(fb)
     }
-    final case class Uncancelable[A](body: Poll[ClobIO] => ClobIO[A]) extends ClobOp[A] {
+    case class Uncancelable[A](body: Poll[ClobIO] => ClobIO[A]) extends ClobOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.uncancelable(body)
     }
-    final case class Poll1[A](poll: Any, fa: ClobIO[A]) extends ClobOp[A] {
+    case class Poll1[A](poll: Any, fa: ClobIO[A]) extends ClobOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.poll(poll, fa)
     }
     case object Canceled extends ClobOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.canceled
     }
-    final case class OnCancel[A](fa: ClobIO[A], fin: ClobIO[Unit]) extends ClobOp[A] {
+    case class OnCancel[A](fa: ClobIO[A], fin: ClobIO[Unit]) extends ClobOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.onCancel(fa, fin)
     }
 
@@ -123,34 +123,34 @@ object clob { module =>
     case object GetCharacterStream extends ClobOp[Reader] {
       def visit[F[_]](v: Visitor[F]) = v.getCharacterStream
     }
-    final case class GetCharacterStream1(a: Long, b: Long) extends ClobOp[Reader] {
+    case class GetCharacterStream1(a: Long, b: Long) extends ClobOp[Reader] {
       def visit[F[_]](v: Visitor[F]) = v.getCharacterStream(a, b)
     }
-    final case class GetSubString(a: Long, b: Int) extends ClobOp[String] {
+    case class GetSubString(a: Long, b: Int) extends ClobOp[String] {
       def visit[F[_]](v: Visitor[F]) = v.getSubString(a, b)
     }
     case object Length extends ClobOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.length
     }
-    final case class Position(a: Clob, b: Long) extends ClobOp[Long] {
+    case class Position(a: Clob, b: Long) extends ClobOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.position(a, b)
     }
-    final case class Position1(a: String, b: Long) extends ClobOp[Long] {
+    case class Position1(a: String, b: Long) extends ClobOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.position(a, b)
     }
-    final case class SetAsciiStream(a: Long) extends ClobOp[OutputStream] {
+    case class SetAsciiStream(a: Long) extends ClobOp[OutputStream] {
       def visit[F[_]](v: Visitor[F]) = v.setAsciiStream(a)
     }
-    final case class SetCharacterStream(a: Long) extends ClobOp[Writer] {
+    case class SetCharacterStream(a: Long) extends ClobOp[Writer] {
       def visit[F[_]](v: Visitor[F]) = v.setCharacterStream(a)
     }
-    final case class SetString(a: Long, b: String) extends ClobOp[Int] {
+    case class SetString(a: Long, b: String) extends ClobOp[Int] {
       def visit[F[_]](v: Visitor[F]) = v.setString(a, b)
     }
-    final case class SetString1(a: Long, b: String, c: Int, d: Int) extends ClobOp[Int] {
+    case class SetString1(a: Long, b: String, c: Int, d: Int) extends ClobOp[Int] {
       def visit[F[_]](v: Visitor[F]) = v.setString(a, b, c, d)
     }
-    final case class Truncate(a: Long) extends ClobOp[Unit] {
+    case class Truncate(a: Long) extends ClobOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.truncate(a)
     }
 
@@ -161,7 +161,7 @@ object clob { module =>
   val unit: ClobIO[Unit] = FF.pure[ClobOp, Unit](())
   def pure[A](a: A): ClobIO[A] = FF.pure[ClobOp, A](a)
   def raw[A](f: Clob => A): ClobIO[A] = FF.liftF(Raw(f))
-  def embed[F[_], J, A](j: J, fa: FF[F, A])(implicit ev: Embeddable[F, J]): FF[ClobOp, A] =
+  def embed[F[_], J, A](j: J, fa: FF[F, A])(using ev: Embeddable[F, J]): FF[ClobOp, A] =
     FF.liftF(Embed(ev.embed(j, fa)))
   def raiseError[A](err: Throwable): ClobIO[A] = FF.liftF[ClobOp, A](RaiseError(err))
   def handleErrorWith[A](fa: ClobIO[A])(f: Throwable => ClobIO[A]): ClobIO[A] =
@@ -196,7 +196,7 @@ object clob { module =>
   private val monad = FF.catsFreeMonadForFree[ClobOp]
 
   // Typeclass instances for ClobIO
-  implicit val SyncClobIO: Sync[ClobIO] =
+  given SyncClobIO: Sync[ClobIO] =
     new Sync[ClobIO] {
       override val rootCancelScope = CancelScope.Cancelable
       override def pure[A](x: A): ClobIO[A] = monad.pure(x)
@@ -215,7 +215,7 @@ object clob { module =>
       override def onCancel[A](fa: ClobIO[A], fin: ClobIO[Unit]): ClobIO[A] = module.onCancel(fa, fin)
     }
 
-  implicit def MonoidClobIO[A](implicit M: Monoid[A]): Monoid[ClobIO[A]] =
+  given MonoidClobIO[A](using M: Monoid[A]): Monoid[ClobIO[A]] =
     new Monoid[ClobIO[A]] {
       override val empty = monad.pure(M.empty)
       override def combine(x: ClobIO[A], y: ClobIO[A]) =

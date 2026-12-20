@@ -46,7 +46,7 @@ object sqloutput { module =>
   object SQLOutputOp {
 
     // Given a SQLOutput we can embed a SQLOutputIO program in any algebra that understands embedding.
-    implicit val SQLOutputOpEmbeddable: Embeddable[SQLOutputOp, SQLOutput] =
+    given SQLOutputOpEmbeddable: Embeddable[SQLOutputOp, SQLOutput] =
       new Embeddable[SQLOutputOp, SQLOutput] {
         def embed[A](j: SQLOutput, fa: FF[SQLOutputOp, A]) = Embedded.SQLOutput(j, fa)
       }
@@ -104,16 +104,16 @@ object sqloutput { module =>
     }
 
     // Common operations for all algebras.
-    final case class Raw[A](f: SQLOutput => A) extends SQLOutputOp[A] {
+    case class Raw[A](f: SQLOutput => A) extends SQLOutputOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raw(f)
     }
-    final case class Embed[A](e: Embedded[A]) extends SQLOutputOp[A] {
+    case class Embed[A](e: Embedded[A]) extends SQLOutputOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.embed(e)
     }
-    final case class RaiseError[A](e: Throwable) extends SQLOutputOp[A] {
+    case class RaiseError[A](e: Throwable) extends SQLOutputOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raiseError(e)
     }
-    final case class HandleErrorWith[A](fa: SQLOutputIO[A], f: Throwable => SQLOutputIO[A]) extends SQLOutputOp[A] {
+    case class HandleErrorWith[A](fa: SQLOutputIO[A], f: Throwable => SQLOutputIO[A]) extends SQLOutputOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.handleErrorWith(fa)(f)
     }
     case object Monotonic extends SQLOutputOp[FiniteDuration] {
@@ -122,108 +122,108 @@ object sqloutput { module =>
     case object Realtime extends SQLOutputOp[FiniteDuration] {
       def visit[F[_]](v: Visitor[F]) = v.realTime
     }
-    final case class Suspend[A](hint: Sync.Type, thunk: () => A) extends SQLOutputOp[A] {
+    case class Suspend[A](hint: Sync.Type, thunk: () => A) extends SQLOutputOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.suspend(hint)(thunk())
     }
-    final case class ForceR[A, B](fa: SQLOutputIO[A], fb: SQLOutputIO[B]) extends SQLOutputOp[B] {
+    case class ForceR[A, B](fa: SQLOutputIO[A], fb: SQLOutputIO[B]) extends SQLOutputOp[B] {
       def visit[F[_]](v: Visitor[F]) = v.forceR(fa)(fb)
     }
-    final case class Uncancelable[A](body: Poll[SQLOutputIO] => SQLOutputIO[A]) extends SQLOutputOp[A] {
+    case class Uncancelable[A](body: Poll[SQLOutputIO] => SQLOutputIO[A]) extends SQLOutputOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.uncancelable(body)
     }
-    final case class Poll1[A](poll: Any, fa: SQLOutputIO[A]) extends SQLOutputOp[A] {
+    case class Poll1[A](poll: Any, fa: SQLOutputIO[A]) extends SQLOutputOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.poll(poll, fa)
     }
     case object Canceled extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.canceled
     }
-    final case class OnCancel[A](fa: SQLOutputIO[A], fin: SQLOutputIO[Unit]) extends SQLOutputOp[A] {
+    case class OnCancel[A](fa: SQLOutputIO[A], fin: SQLOutputIO[Unit]) extends SQLOutputOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.onCancel(fa, fin)
     }
 
     // SQLOutput-specific operations.
-    final case class WriteArray(a: SqlArray) extends SQLOutputOp[Unit] {
+    case class WriteArray(a: SqlArray) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeArray(a)
     }
-    final case class WriteAsciiStream(a: InputStream) extends SQLOutputOp[Unit] {
+    case class WriteAsciiStream(a: InputStream) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeAsciiStream(a)
     }
-    final case class WriteBigDecimal(a: BigDecimal) extends SQLOutputOp[Unit] {
+    case class WriteBigDecimal(a: BigDecimal) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeBigDecimal(a)
     }
-    final case class WriteBinaryStream(a: InputStream) extends SQLOutputOp[Unit] {
+    case class WriteBinaryStream(a: InputStream) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeBinaryStream(a)
     }
-    final case class WriteBlob(a: Blob) extends SQLOutputOp[Unit] {
+    case class WriteBlob(a: Blob) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeBlob(a)
     }
-    final case class WriteBoolean(a: Boolean) extends SQLOutputOp[Unit] {
+    case class WriteBoolean(a: Boolean) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeBoolean(a)
     }
-    final case class WriteByte(a: Byte) extends SQLOutputOp[Unit] {
+    case class WriteByte(a: Byte) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeByte(a)
     }
-    final case class WriteBytes(a: Array[Byte]) extends SQLOutputOp[Unit] {
+    case class WriteBytes(a: Array[Byte]) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeBytes(a)
     }
-    final case class WriteCharacterStream(a: Reader) extends SQLOutputOp[Unit] {
+    case class WriteCharacterStream(a: Reader) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeCharacterStream(a)
     }
-    final case class WriteClob(a: Clob) extends SQLOutputOp[Unit] {
+    case class WriteClob(a: Clob) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeClob(a)
     }
-    final case class WriteDate(a: Date) extends SQLOutputOp[Unit] {
+    case class WriteDate(a: Date) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeDate(a)
     }
-    final case class WriteDouble(a: Double) extends SQLOutputOp[Unit] {
+    case class WriteDouble(a: Double) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeDouble(a)
     }
-    final case class WriteFloat(a: Float) extends SQLOutputOp[Unit] {
+    case class WriteFloat(a: Float) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeFloat(a)
     }
-    final case class WriteInt(a: Int) extends SQLOutputOp[Unit] {
+    case class WriteInt(a: Int) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeInt(a)
     }
-    final case class WriteLong(a: Long) extends SQLOutputOp[Unit] {
+    case class WriteLong(a: Long) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeLong(a)
     }
-    final case class WriteNClob(a: NClob) extends SQLOutputOp[Unit] {
+    case class WriteNClob(a: NClob) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeNClob(a)
     }
-    final case class WriteNString(a: String) extends SQLOutputOp[Unit] {
+    case class WriteNString(a: String) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeNString(a)
     }
-    final case class WriteObject(a: AnyRef, b: SQLType) extends SQLOutputOp[Unit] {
+    case class WriteObject(a: AnyRef, b: SQLType) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeObject(a, b)
     }
-    final case class WriteObject1(a: SQLData) extends SQLOutputOp[Unit] {
+    case class WriteObject1(a: SQLData) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeObject(a)
     }
-    final case class WriteRef(a: Ref) extends SQLOutputOp[Unit] {
+    case class WriteRef(a: Ref) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeRef(a)
     }
-    final case class WriteRowId(a: RowId) extends SQLOutputOp[Unit] {
+    case class WriteRowId(a: RowId) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeRowId(a)
     }
-    final case class WriteSQLXML(a: SQLXML) extends SQLOutputOp[Unit] {
+    case class WriteSQLXML(a: SQLXML) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeSQLXML(a)
     }
-    final case class WriteShort(a: Short) extends SQLOutputOp[Unit] {
+    case class WriteShort(a: Short) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeShort(a)
     }
-    final case class WriteString(a: String) extends SQLOutputOp[Unit] {
+    case class WriteString(a: String) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeString(a)
     }
-    final case class WriteStruct(a: Struct) extends SQLOutputOp[Unit] {
+    case class WriteStruct(a: Struct) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeStruct(a)
     }
-    final case class WriteTime(a: Time) extends SQLOutputOp[Unit] {
+    case class WriteTime(a: Time) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeTime(a)
     }
-    final case class WriteTimestamp(a: Timestamp) extends SQLOutputOp[Unit] {
+    case class WriteTimestamp(a: Timestamp) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeTimestamp(a)
     }
-    final case class WriteURL(a: URL) extends SQLOutputOp[Unit] {
+    case class WriteURL(a: URL) extends SQLOutputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.writeURL(a)
     }
 
@@ -234,7 +234,7 @@ object sqloutput { module =>
   val unit: SQLOutputIO[Unit] = FF.pure[SQLOutputOp, Unit](())
   def pure[A](a: A): SQLOutputIO[A] = FF.pure[SQLOutputOp, A](a)
   def raw[A](f: SQLOutput => A): SQLOutputIO[A] = FF.liftF(Raw(f))
-  def embed[F[_], J, A](j: J, fa: FF[F, A])(implicit ev: Embeddable[F, J]): FF[SQLOutputOp, A] =
+  def embed[F[_], J, A](j: J, fa: FF[F, A])(using ev: Embeddable[F, J]): FF[SQLOutputOp, A] =
     FF.liftF(Embed(ev.embed(j, fa)))
   def raiseError[A](err: Throwable): SQLOutputIO[A] = FF.liftF[SQLOutputOp, A](RaiseError(err))
   def handleErrorWith[A](fa: SQLOutputIO[A])(f: Throwable => SQLOutputIO[A]): SQLOutputIO[A] =
@@ -284,7 +284,7 @@ object sqloutput { module =>
   private val monad = FF.catsFreeMonadForFree[SQLOutputOp]
 
   // Typeclass instances for SQLOutputIO
-  implicit val SyncSQLOutputIO: Sync[SQLOutputIO] =
+  given SyncSQLOutputIO: Sync[SQLOutputIO] =
     new Sync[SQLOutputIO] {
       override val rootCancelScope = CancelScope.Cancelable
       override def pure[A](x: A): SQLOutputIO[A] = monad.pure(x)
@@ -303,7 +303,7 @@ object sqloutput { module =>
       override def onCancel[A](fa: SQLOutputIO[A], fin: SQLOutputIO[Unit]): SQLOutputIO[A] = module.onCancel(fa, fin)
     }
 
-  implicit def MonoidSQLOutputIO[A](implicit M: Monoid[A]): Monoid[SQLOutputIO[A]] =
+  given MonoidSQLOutputIO[A](using M: Monoid[A]): Monoid[SQLOutputIO[A]] =
     new Monoid[SQLOutputIO[A]] {
       override val empty = monad.pure(M.empty)
       override def combine(x: SQLOutputIO[A], y: SQLOutputIO[A]) =

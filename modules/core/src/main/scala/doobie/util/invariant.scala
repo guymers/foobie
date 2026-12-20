@@ -21,23 +21,23 @@ object invariant {
   sealed abstract class InvariantViolation(msg: String) extends Exception(msg)
 
   sealed abstract class UnexpectedCursorPosition(msg: String) extends InvariantViolation(msg)
-  final case class UnexpectedEnd()
+  case class UnexpectedEnd()
     extends UnexpectedCursorPosition("ResultSet exhausted; more rows expected.")
-  final case class UnexpectedContinuation()
+  case class UnexpectedContinuation()
     extends UnexpectedCursorPosition("Expected ResultSet exhaustion, but more rows were available.")
 
   /** Unexpected ordinal value for an enumerated type. */
-  final case class InvalidOrdinal[A](value: Int)(implicit ev: TypeName[A])
+  case class InvalidOrdinal[A](value: Int)(using ev: TypeName[A])
     extends InvariantViolation(show"${ev.value}: invalid ordinal: $value")
 
   /** Unexpected string value for an enumerated type. */
-  final case class InvalidEnum[A](value: String)(implicit ev: TypeName[A])
+  case class InvalidEnum[A](value: String)(using ev: TypeName[A])
     extends InvariantViolation(show"${ev.value}: invalid enumerated: $value")
 
-  final case class SecondaryValidationFailed[A](value: String)(implicit ev: TypeName[A])
+  case class SecondaryValidationFailed[A](value: String)(using ev: TypeName[A])
     extends InvariantViolation(show"${ev.value}: validation failed: $value")
 
-  final case class InvalidValue[A, B](value: A, reason: String)(implicit sA: Show[A], evA: TypeName[A], evB: TypeName[B])
+  case class InvalidValue[A, B](value: A, reason: String)(using sA: Show[A], evA: TypeName[A], evB: TypeName[B])
     extends InvariantViolation(show"$value: ${evA.value} invalid for ${evB.value} because: $reason")
 
   /** The type of schema violations. */
@@ -48,28 +48,28 @@ object invariant {
 
   private def oneBasedDisclaimer = "Note that JDBC column indexing is 1-based."
 
-  final case class NonNullableParameter(index: Int, jdbcType: JdbcType)
+  case class NonNullableParameter(index: Int, jdbcType: JdbcType)
     extends MappingViolation(
       show"Scala `null` value passed as parameter $index (JDBC type $jdbcType); use an Option type here. $oneBasedDisclaimer",
     )
-  final case class NonNullableColumnUpdate(index: Int, jdbcType: JdbcType)
+  case class NonNullableColumnUpdate(index: Int, jdbcType: JdbcType)
     extends MappingViolation(
       show"Scala `null` value passed as update to column $index (JDBC type $jdbcType); use an Option type here. $oneBasedDisclaimer",
     )
-  final case class NonNullableColumnRead(index: Int, jdbcType: JdbcType)
+  case class NonNullableColumnRead(index: Int, jdbcType: JdbcType)
     extends MappingViolation(
       show"SQL `NULL` read at column $index (JDBC type $jdbcType) but mapping is to a non-Option type; use Option here. $oneBasedDisclaimer",
     )
 
   /** Array violations. Not terribly illuminating at this point. */
   sealed abstract class ArrayStructureViolation(msg: String) extends InvariantViolation(msg)
-  final case class NullableCellRead()
+  case class NullableCellRead()
     extends ArrayStructureViolation("SQL `NULL` appears in an array cell that was asserted to be non-null.")
-  final case class NullableCellUpdate()
+  case class NullableCellUpdate()
     extends ArrayStructureViolation("Scala `null` value appears in an array cell that was asserted to be non-null.")
 
   /** Invalid JAVA_OBJECT mapping. */
-  final case class InvalidObjectMapping[A, B](expected: Class[A], actual: Class[B])
+  case class InvalidObjectMapping[A, B](expected: Class[A], actual: Class[B])
     extends InvariantViolation(
       show"SQL object of class ${actual.getName} cannot be cast to mapped class ${expected.getName}.",
     )

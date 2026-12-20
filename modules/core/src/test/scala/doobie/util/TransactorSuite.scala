@@ -45,7 +45,7 @@ object TransactorSuite extends H2DatabaseSpec {
     test("Not leak connections with recursive query streams") {
       for {
         transactor <- ZIO.service[Transactor[Task]]
-        poll = transactor.transP(instance)(fr"select 1".query[Int].stream) ++ Stream.exec(ZIO.sleep(50.millis))
+        poll = transactor.transP(using instance)(fr"select 1".query[Int].stream) ++ Stream.exec(ZIO.sleep(50.millis))
         _ <- Stream.emits(List.fill(4)(poll.repeat))
           .parJoinUnbounded(zio.interop.catz.asyncInstance[Any])
           .take(20)
@@ -61,7 +61,7 @@ object TransactorSuite extends H2DatabaseSpec {
     xa <- ZIO.service[Transactor[Task]]
     tracker = new ConnectionTracker
     transactor = tracker.track(xa)
-    result <- transactor.trans(instance)(c).either
+    result <- transactor.trans(using instance)(c).either
   } yield (tracker, result)
 }
 

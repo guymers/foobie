@@ -57,12 +57,12 @@ object GetSuite extends H2DatabaseSpec {
     },
   )
 
-  final case class Foo(s: String)
-  final case class Bar(n: Int)
+  case class Foo(s: String)
+  case class Bar(n: Int)
 
   // Both of these will fail at runtime if called with a null value, we check that this is
   // avoided below.
-  implicit def FooMeta: Get[Foo] = Get[String].map(s => Foo(s.toUpperCase))
-  implicit def barMeta: Get[Bar] = Get[Int].temap(n => if (n == 0) Left("cannot be 0") else Right(Bar(n)))
+  given Get[Foo] = Get[String].map(s => Foo(s.toUpperCase))
+  given Get[Bar] = Get[Int].temap(n => if (n == 0) Left("cannot be 0") else Right(Bar(n)))
 
 }

@@ -8,13 +8,13 @@ import cats.syntax.foldable.*
 import cats.syntax.show.*
 import doobie.free.connection.ConnectionIO
 import doobie.postgres.enums.*
-import doobie.postgres.instances.array.*
+import doobie.postgres.instances.array.given
 import doobie.postgres.instances.enumeration.*
-import doobie.postgres.instances.geometric.*
-import doobie.postgres.instances.inet.*
-import doobie.postgres.instances.interval.*
-import doobie.postgres.instances.map.*
-import doobie.postgres.instances.uuid.*
+import doobie.postgres.instances.geometric.given
+import doobie.postgres.instances.inet.given
+import doobie.postgres.instances.interval.given
+import doobie.postgres.instances.map.given
+import doobie.postgres.instances.uuid.given
 import doobie.syntax.string.*
 import doobie.util.Get
 import doobie.util.Put
@@ -93,12 +93,12 @@ object PostgresTypesSuite extends PostgresDatabaseSpec {
     suiteGetPut("myenum", Gen.const(MyEnum.Foo: MyEnum)),
     // as scala.Enumeration
     {
-      implicit val MyEnumMeta: Meta[MyScalaEnum.Value] = pgEnum(MyScalaEnum, "myenum")
+      given Meta[MyScalaEnum.Value] = pgEnum(MyScalaEnum, "myenum")
       suiteGetPut("myenum", Gen.const(MyScalaEnum.foo))
     },
     // as java.lang.Enum
     {
-      implicit val MyJavaEnumMeta: Meta[MyJavaEnum] = pgJavaEnum[MyJavaEnum]("myenum")
+      given Meta[MyJavaEnum] = pgJavaEnum[MyJavaEnum]("myenum")
       suiteGetPut("myenum", Gen.const(MyJavaEnum.bar))
     },
 
@@ -168,7 +168,7 @@ object PostgresTypesSuite extends PostgresDatabaseSpec {
     columnType: String,
     gen: Gen[Any, A],
     expected: A => A = identity[A](_),
-  )(implicit g: Get[A], p: Put[A]) = {
+  )(using g: Get[A], p: Put[A]) = {
     suite(show"column ${columnType} as ${g.typeStack.toList.flatten.mkString_(".")}")(
       test("not null") {
         check(gen) { a =>

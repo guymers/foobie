@@ -33,7 +33,7 @@ import java.time.Duration
  *   (error, defect, or interruption), instead of resetting and validating it
  *   for reuse.
  */
-final case class ConnectionPoolConfig(
+case class ConnectionPoolConfig(
   name: String,
   size: Int,
   queueSize: Int,

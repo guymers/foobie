@@ -30,8 +30,8 @@ trait AnalysisMatchers[F[_]] extends CheckerBase[F] {
         Matcher(matchTypecheck[T](_))
     }
 
-  private def matchTypecheck[T](t: T)(
-    implicit analyzable: Analyzable[T],
+  private def matchTypecheck[T](t: T)(using
+    analyzable: Analyzable[T],
   ): MatchResult = {
     val args = analyzable.unpack(t)
     val report = U.unsafeRunSync(analyze(args).transact(transactor))
@@ -52,8 +52,8 @@ trait AnalysisMatchers[F[_]] extends CheckerBase[F] {
 
 trait IOAnalysisMatchers extends AnalysisMatchers[IO] {
   import cats.effect.unsafe.implicits.global
-  override implicit val M: Sync[IO] = IO.asyncForIO
-  override implicit val U: UnsafeRun[IO] = new UnsafeRun[IO] {
+  override given M: Sync[IO] = IO.asyncForIO
+  override given U: UnsafeRun[IO] = new UnsafeRun[IO] {
     def unsafeRunSync[A](ioa: IO[A]) = ioa.unsafeRunSync()
   }
 }

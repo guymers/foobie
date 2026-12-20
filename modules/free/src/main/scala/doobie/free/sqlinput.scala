@@ -43,7 +43,7 @@ object sqlinput { module =>
   object SQLInputOp {
 
     // Given a SQLInput we can embed a SQLInputIO program in any algebra that understands embedding.
-    implicit val SQLInputOpEmbeddable: Embeddable[SQLInputOp, SQLInput] =
+    given SQLInputOpEmbeddable: Embeddable[SQLInputOp, SQLInput] =
       new Embeddable[SQLInputOp, SQLInput] {
         def embed[A](j: SQLInput, fa: FF[SQLInputOp, A]) = Embedded.SQLInput(j, fa)
       }
@@ -101,16 +101,16 @@ object sqlinput { module =>
     }
 
     // Common operations for all algebras.
-    final case class Raw[A](f: SQLInput => A) extends SQLInputOp[A] {
+    case class Raw[A](f: SQLInput => A) extends SQLInputOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raw(f)
     }
-    final case class Embed[A](e: Embedded[A]) extends SQLInputOp[A] {
+    case class Embed[A](e: Embedded[A]) extends SQLInputOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.embed(e)
     }
-    final case class RaiseError[A](e: Throwable) extends SQLInputOp[A] {
+    case class RaiseError[A](e: Throwable) extends SQLInputOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raiseError(e)
     }
-    final case class HandleErrorWith[A](fa: SQLInputIO[A], f: Throwable => SQLInputIO[A]) extends SQLInputOp[A] {
+    case class HandleErrorWith[A](fa: SQLInputIO[A], f: Throwable => SQLInputIO[A]) extends SQLInputOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.handleErrorWith(fa)(f)
     }
     case object Monotonic extends SQLInputOp[FiniteDuration] {
@@ -119,22 +119,22 @@ object sqlinput { module =>
     case object Realtime extends SQLInputOp[FiniteDuration] {
       def visit[F[_]](v: Visitor[F]) = v.realTime
     }
-    final case class Suspend[A](hint: Sync.Type, thunk: () => A) extends SQLInputOp[A] {
+    case class Suspend[A](hint: Sync.Type, thunk: () => A) extends SQLInputOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.suspend(hint)(thunk())
     }
-    final case class ForceR[A, B](fa: SQLInputIO[A], fb: SQLInputIO[B]) extends SQLInputOp[B] {
+    case class ForceR[A, B](fa: SQLInputIO[A], fb: SQLInputIO[B]) extends SQLInputOp[B] {
       def visit[F[_]](v: Visitor[F]) = v.forceR(fa)(fb)
     }
-    final case class Uncancelable[A](body: Poll[SQLInputIO] => SQLInputIO[A]) extends SQLInputOp[A] {
+    case class Uncancelable[A](body: Poll[SQLInputIO] => SQLInputIO[A]) extends SQLInputOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.uncancelable(body)
     }
-    final case class Poll1[A](poll: Any, fa: SQLInputIO[A]) extends SQLInputOp[A] {
+    case class Poll1[A](poll: Any, fa: SQLInputIO[A]) extends SQLInputOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.poll(poll, fa)
     }
     case object Canceled extends SQLInputOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.canceled
     }
-    final case class OnCancel[A](fa: SQLInputIO[A], fin: SQLInputIO[Unit]) extends SQLInputOp[A] {
+    case class OnCancel[A](fa: SQLInputIO[A], fin: SQLInputIO[Unit]) extends SQLInputOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.onCancel(fa, fin)
     }
 
@@ -193,7 +193,7 @@ object sqlinput { module =>
     case object ReadObject extends SQLInputOp[AnyRef] {
       def visit[F[_]](v: Visitor[F]) = v.readObject
     }
-    final case class ReadObject1[T](a: Class[T]) extends SQLInputOp[T] {
+    case class ReadObject1[T](a: Class[T]) extends SQLInputOp[T] {
       def visit[F[_]](v: Visitor[F]) = v.readObject(a)
     }
     case object ReadRef extends SQLInputOp[Ref] {
@@ -231,7 +231,7 @@ object sqlinput { module =>
   val unit: SQLInputIO[Unit] = FF.pure[SQLInputOp, Unit](())
   def pure[A](a: A): SQLInputIO[A] = FF.pure[SQLInputOp, A](a)
   def raw[A](f: SQLInput => A): SQLInputIO[A] = FF.liftF(Raw(f))
-  def embed[F[_], J, A](j: J, fa: FF[F, A])(implicit ev: Embeddable[F, J]): FF[SQLInputOp, A] =
+  def embed[F[_], J, A](j: J, fa: FF[F, A])(using ev: Embeddable[F, J]): FF[SQLInputOp, A] =
     FF.liftF(Embed(ev.embed(j, fa)))
   def raiseError[A](err: Throwable): SQLInputIO[A] = FF.liftF[SQLInputOp, A](RaiseError(err))
   def handleErrorWith[A](fa: SQLInputIO[A])(f: Throwable => SQLInputIO[A]): SQLInputIO[A] =
@@ -281,7 +281,7 @@ object sqlinput { module =>
   private val monad = FF.catsFreeMonadForFree[SQLInputOp]
 
   // Typeclass instances for SQLInputIO
-  implicit val SyncSQLInputIO: Sync[SQLInputIO] =
+  given SyncSQLInputIO: Sync[SQLInputIO] =
     new Sync[SQLInputIO] {
       override val rootCancelScope = CancelScope.Cancelable
       override def pure[A](x: A): SQLInputIO[A] = monad.pure(x)
@@ -300,7 +300,7 @@ object sqlinput { module =>
       override def onCancel[A](fa: SQLInputIO[A], fin: SQLInputIO[Unit]): SQLInputIO[A] = module.onCancel(fa, fin)
     }
 
-  implicit def MonoidSQLInputIO[A](implicit M: Monoid[A]): Monoid[SQLInputIO[A]] =
+  given MonoidSQLInputIO[A](using M: Monoid[A]): Monoid[SQLInputIO[A]] =
     new Monoid[SQLInputIO[A]] {
       override val empty = monad.pure(M.empty)
       override def combine(x: SQLInputIO[A], y: SQLInputIO[A]) =

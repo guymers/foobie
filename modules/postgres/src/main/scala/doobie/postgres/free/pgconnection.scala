@@ -36,7 +36,7 @@ object pgconnection { module =>
   object PGConnectionOp {
 
     // Given a PGConnection we can embed a PGConnectionIO program in any algebra that understands embedding.
-    implicit val PGConnectionOpEmbeddable: Embeddable[PGConnectionOp, PGConnection] =
+    given PGConnectionOpEmbeddable: Embeddable[PGConnectionOp, PGConnection] =
       new Embeddable[PGConnectionOp, PGConnection] {
         def embed[A](j: PGConnection, fa: FF[PGConnectionOp, A]) = Embedded.PGConnection(j, fa)
       }
@@ -88,16 +88,16 @@ object pgconnection { module =>
     }
 
     // Common operations for all algebras.
-    final case class Raw[A](f: PGConnection => A) extends PGConnectionOp[A] {
+    case class Raw[A](f: PGConnection => A) extends PGConnectionOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raw(f)
     }
-    final case class Embed[A](e: Embedded[A]) extends PGConnectionOp[A] {
+    case class Embed[A](e: Embedded[A]) extends PGConnectionOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.embed(e)
     }
-    final case class RaiseError[A](e: Throwable) extends PGConnectionOp[A] {
+    case class RaiseError[A](e: Throwable) extends PGConnectionOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raiseError(e)
     }
-    final case class HandleErrorWith[A](fa: PGConnectionIO[A], f: Throwable => PGConnectionIO[A])
+    case class HandleErrorWith[A](fa: PGConnectionIO[A], f: Throwable => PGConnectionIO[A])
       extends PGConnectionOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.handleErrorWith(fa)(f)
     }
@@ -107,39 +107,39 @@ object pgconnection { module =>
     case object Realtime extends PGConnectionOp[FiniteDuration] {
       def visit[F[_]](v: Visitor[F]) = v.realTime
     }
-    final case class Suspend[A](hint: Sync.Type, thunk: () => A) extends PGConnectionOp[A] {
+    case class Suspend[A](hint: Sync.Type, thunk: () => A) extends PGConnectionOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.suspend(hint)(thunk())
     }
-    final case class ForceR[A, B](fa: PGConnectionIO[A], fb: PGConnectionIO[B]) extends PGConnectionOp[B] {
+    case class ForceR[A, B](fa: PGConnectionIO[A], fb: PGConnectionIO[B]) extends PGConnectionOp[B] {
       def visit[F[_]](v: Visitor[F]) = v.forceR(fa)(fb)
     }
-    final case class Uncancelable[A](body: Poll[PGConnectionIO] => PGConnectionIO[A]) extends PGConnectionOp[A] {
+    case class Uncancelable[A](body: Poll[PGConnectionIO] => PGConnectionIO[A]) extends PGConnectionOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.uncancelable(body)
     }
-    final case class Poll1[A](poll: Any, fa: PGConnectionIO[A]) extends PGConnectionOp[A] {
+    case class Poll1[A](poll: Any, fa: PGConnectionIO[A]) extends PGConnectionOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.poll(poll, fa)
     }
     case object Canceled extends PGConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.canceled
     }
-    final case class OnCancel[A](fa: PGConnectionIO[A], fin: PGConnectionIO[Unit]) extends PGConnectionOp[A] {
+    case class OnCancel[A](fa: PGConnectionIO[A], fin: PGConnectionIO[Unit]) extends PGConnectionOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.onCancel(fa, fin)
     }
 
     // PGConnection-specific operations.
-    final case class AddDataType(a: String, b: Class[? <: org.postgresql.util.PGobject]) extends PGConnectionOp[Unit] {
+    case class AddDataType(a: String, b: Class[? <: org.postgresql.util.PGobject]) extends PGConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.addDataType(a, b)
     }
     case object CancelQuery extends PGConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.cancelQuery
     }
-    final case class CreateArrayOf(a: String, b: AnyRef) extends PGConnectionOp[SqlArray] {
+    case class CreateArrayOf(a: String, b: AnyRef) extends PGConnectionOp[SqlArray] {
       def visit[F[_]](v: Visitor[F]) = v.createArrayOf(a, b)
     }
-    final case class EscapeIdentifier(a: String) extends PGConnectionOp[String] {
+    case class EscapeIdentifier(a: String) extends PGConnectionOp[String] {
       def visit[F[_]](v: Visitor[F]) = v.escapeIdentifier(a)
     }
-    final case class EscapeLiteral(a: String) extends PGConnectionOp[String] {
+    case class EscapeLiteral(a: String) extends PGConnectionOp[String] {
       def visit[F[_]](v: Visitor[F]) = v.escapeLiteral(a)
     }
     case object GetAdaptiveFetch extends PGConnectionOp[Boolean] {
@@ -163,10 +163,10 @@ object pgconnection { module =>
     case object GetNotifications extends PGConnectionOp[Array[PGNotification]] {
       def visit[F[_]](v: Visitor[F]) = v.getNotifications
     }
-    final case class GetNotifications1(a: Int) extends PGConnectionOp[Array[PGNotification]] {
+    case class GetNotifications1(a: Int) extends PGConnectionOp[Array[PGNotification]] {
       def visit[F[_]](v: Visitor[F]) = v.getNotifications(a)
     }
-    final case class GetParameterStatus(a: String) extends PGConnectionOp[String] {
+    case class GetParameterStatus(a: String) extends PGConnectionOp[String] {
       def visit[F[_]](v: Visitor[F]) = v.getParameterStatus(a)
     }
     case object GetParameterStatuses extends PGConnectionOp[java.util.Map[String, String]] {
@@ -181,16 +181,16 @@ object pgconnection { module =>
     case object GetReplicationAPI extends PGConnectionOp[PGReplicationConnection] {
       def visit[F[_]](v: Visitor[F]) = v.getReplicationAPI
     }
-    final case class SetAdaptiveFetch(a: Boolean) extends PGConnectionOp[Unit] {
+    case class SetAdaptiveFetch(a: Boolean) extends PGConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setAdaptiveFetch(a)
     }
-    final case class SetAutosave(a: AutoSave) extends PGConnectionOp[Unit] {
+    case class SetAutosave(a: AutoSave) extends PGConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setAutosave(a)
     }
-    final case class SetDefaultFetchSize(a: Int) extends PGConnectionOp[Unit] {
+    case class SetDefaultFetchSize(a: Int) extends PGConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setDefaultFetchSize(a)
     }
-    final case class SetPrepareThreshold(a: Int) extends PGConnectionOp[Unit] {
+    case class SetPrepareThreshold(a: Int) extends PGConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setPrepareThreshold(a)
     }
 
@@ -201,7 +201,7 @@ object pgconnection { module =>
   val unit: PGConnectionIO[Unit] = FF.pure[PGConnectionOp, Unit](())
   def pure[A](a: A): PGConnectionIO[A] = FF.pure[PGConnectionOp, A](a)
   def raw[A](f: PGConnection => A): PGConnectionIO[A] = FF.liftF(Raw(f))
-  def embed[F[_], J, A](j: J, fa: FF[F, A])(implicit ev: Embeddable[F, J]): FF[PGConnectionOp, A] =
+  def embed[F[_], J, A](j: J, fa: FF[F, A])(using ev: Embeddable[F, J]): FF[PGConnectionOp, A] =
     FF.liftF(Embed(ev.embed(j, fa)))
   def raiseError[A](err: Throwable): PGConnectionIO[A] = FF.liftF[PGConnectionOp, A](RaiseError(err))
   def handleErrorWith[A](fa: PGConnectionIO[A])(f: Throwable => PGConnectionIO[A]): PGConnectionIO[A] =
@@ -246,7 +246,7 @@ object pgconnection { module =>
   private val monad = FF.catsFreeMonadForFree[PGConnectionOp]
 
   // Typeclass instances for PGConnectionIO
-  implicit val SyncPGConnectionIO: Sync[PGConnectionIO] =
+  given SyncPGConnectionIO: Sync[PGConnectionIO] =
     new Sync[PGConnectionIO] {
       override val rootCancelScope = CancelScope.Cancelable
       override def pure[A](x: A): PGConnectionIO[A] = monad.pure(x)
@@ -268,7 +268,7 @@ object pgconnection { module =>
         module.onCancel(fa, fin)
     }
 
-  implicit def MonoidPGConnectionIO[A](implicit M: Monoid[A]): Monoid[PGConnectionIO[A]] =
+  given MonoidPGConnectionIO[A](using M: Monoid[A]): Monoid[PGConnectionIO[A]] =
     new Monoid[PGConnectionIO[A]] {
       override val empty = monad.pure(M.empty)
       override def combine(x: PGConnectionIO[A], y: PGConnectionIO[A]) =

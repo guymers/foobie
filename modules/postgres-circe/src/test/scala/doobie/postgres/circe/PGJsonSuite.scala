@@ -20,16 +20,16 @@ object PGJsonSuite extends PostgresDatabaseSpec {
   override val spec = suite("PGJson")(
     suite("types")(
       {
-        import doobie.postgres.circe.json.instances.*
+        import doobie.postgres.circe.json.instances.given
         suiteGetPut("json", Gen.const(Json.obj("something" -> Json.fromString("Yellow"))))
       }, {
-        import doobie.postgres.circe.jsonb.instances.*
+        import doobie.postgres.circe.jsonb.instances.given
         suiteGetPut("jsonb", Gen.const(Json.obj("something" -> Json.fromString("Yellow"))))
       },
     ),
     suite("check")(
       suite("json")({
-        import doobie.postgres.circe.json.instances.*
+        import doobie.postgres.circe.json.instances.given
         test("read") {
           fr"select '{}' :: json".query[Json].analysis.transact.map { a =>
             assertTrue(a.columnTypeErrors == Nil)
@@ -42,7 +42,7 @@ object PGJsonSuite extends PostgresDatabaseSpec {
         } :: Nil
       }),
       suite("jsonb")({
-        import doobie.postgres.circe.jsonb.instances.*
+        import doobie.postgres.circe.jsonb.instances.given
         test("read") {
           fr"select '{}' :: jsonb".query[Json].analysis.transact.map { a =>
             assertTrue(a.columnTypeErrors == Nil)
@@ -73,9 +73,9 @@ object PGJsonSuite extends PostgresDatabaseSpec {
   private object Foo {
     import doobie.postgres.circe.jsonb.instances.*
 
-    implicit val fooEncoder: Encoder[Foo] = Encoder[Json].contramap(_.x)
-    implicit val fooDecoder: Decoder[Foo] = Decoder[Json].map(Foo(_))
-    implicit val fooGet: Get[Foo] = pgDecoderGetT[Foo]
-    implicit val fooPut: Put[Foo] = pgEncoderPutT[Foo]
+    given Encoder[Foo] = Encoder[Json].contramap(_.x)
+    given Decoder[Foo] = Decoder[Json].map(Foo(_))
+    given Get[Foo] = pgDecoderGetT[Foo]
+    given Put[Foo] = pgEncoderPutT[Foo]
   }
 }

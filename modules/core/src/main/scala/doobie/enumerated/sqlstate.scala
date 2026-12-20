@@ -10,4 +10,12 @@ package doobie.enumerated
  * modules of defined values.
  * @group Types
  */
-final case class SqlState(val value: String) extends AnyVal
+opaque type SqlState = String
+object SqlState {
+  def apply(value: String): SqlState = value
+  def unapply(s: SqlState): Some[String] = Some(s)
+
+  extension (s: SqlState) {
+    def value: String = s
+  }
+}

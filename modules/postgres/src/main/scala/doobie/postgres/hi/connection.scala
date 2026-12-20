@@ -24,7 +24,7 @@ import org.postgresql.PGNotification
 object connection {
 
   // An intepreter for lifting PGConnectionIO into ConnectionIO
-  val defaultInterpreter: PFPC.PGConnectionOp ~> Kleisli[ConnectionIO, PGConnection, *] =
+  val defaultInterpreter: PFPC.PGConnectionOp ~> ([X] =>> Kleisli[ConnectionIO, PGConnection, X]) =
     KleisliInterpreter[ConnectionIO].PGConnectionInterpreter
 
   val pgGetBackendPID: ConnectionIO[Int] =
@@ -33,7 +33,7 @@ object connection {
   def pgGetConnection[A](k: PGConnectionIO[A]): ConnectionIO[A] =
     FC.unwrap(classOf[PGConnection]).flatMap(k.foldMap(defaultInterpreter).run)
 
-  def embed[F[_], J, B](j: J, op: Free[F, B])(implicit ev: Embeddable[F, J]): ConnectionIO[B] =
+  def embed[F[_], J, B](j: J, op: Free[F, B])(using Embeddable[F, J]): ConnectionIO[B] =
     pgGetConnection(PFPC.embed(j, op))
 
   def pgGetCopyAPI[A](k: CopyManagerIO[A]): ConnectionIO[A] =

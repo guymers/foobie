@@ -16,19 +16,14 @@ import zio.test.assertTrue
 
 import scala.annotation.nowarn
 
-@nowarn("msg=.*Foo is never used.*")
-object WriteSuite extends H2DatabaseSpec with WriteSuitePlatform {
+@nowarn("msg=unused local definition")
+object WriteSuite extends H2DatabaseSpec {
 
-  case class X(x: Int) extends AnyVal
-
-  case class LenStr1(n: Int, s: String)
-  object LenStr1 {
-    implicit val write: Write[LenStr1] = Write.derived
-  }
+  case class LenStr1(n: Int, s: String) derives Write
 
   case class LenStr2(n: Int, s: String)
   object LenStr2 {
-    implicit val meta: Meta[LenStr2] = Meta[String].timap(s => LenStr2(s.length, s))(_.s)
+    given Meta[LenStr2] = Meta[String].timap(s => LenStr2(s.length, s))(_.s)
   }
 
   case class Widget(n: Int, w: Widget.Inner)
@@ -36,10 +31,7 @@ object WriteSuite extends H2DatabaseSpec with WriteSuitePlatform {
     case class Inner(n: Int, s: String)
   }
 
-  case class Woozle(a: (String, Int), b: (Int, String), c: Boolean)
-  object Woozle {
-    implicit val write: Write[Woozle] = Write.derived
-  }
+  case class Woozle(a: (String, Int), b: (Int, String), c: Boolean) derives Write
 
   override val spec = suite("Write")(
     test("tuples derive") {
@@ -101,7 +93,7 @@ object WriteSuite extends H2DatabaseSpec with WriteSuitePlatform {
     suite("write correctly")(
       test("fragment") {
 
-        def insert[A](a: A)(implicit W: Write[A]) = {
+        def insert[A](a: A)(using Write[A]) = {
           fr"INSERT INTO test_write (v, s) VALUES ($a)".update.withUniqueGeneratedKeys[Test]("v", "s")
         }
 
@@ -109,13 +101,13 @@ object WriteSuite extends H2DatabaseSpec with WriteSuitePlatform {
           _ <-
             Update0("CREATE LOCAL TEMPORARY TABLE IF NOT EXISTS test_write(v INT, s VARCHAR) NOT PERSISTENT", None).run
 
-          t1 <- insert(Test(None, None))(Test.write)
-          t2 <- insert(Test(None, Some("str")))(Test.write)
-          t3 <- insert(Test(Some(3), Some("str")))(Test.write)
+          t1 <- insert(Test(None, None))(using Test.write)
+          t2 <- insert(Test(None, Some("str")))(using Test.write)
+          t3 <- insert(Test(Some(3), Some("str")))(using Test.write)
 
-          tup1 <- insert[(Option[Int], Option[String])]((None, None))(Test.writeTuple)
-          tup2 <- insert[(Option[Int], Option[String])]((None, Some("str")))(Test.writeTuple)
-          tup3 <- insert[(Option[Int], Option[String])]((Some(3), Some("str")))(Test.writeTuple)
+          tup1 <- insert[(Option[Int], Option[String])]((None, None))(using Test.writeTuple)
+          tup2 <- insert[(Option[Int], Option[String])]((None, Some("str")))(using Test.writeTuple)
+          tup3 <- insert[(Option[Int], Option[String])]((Some(3), Some("str")))(using Test.writeTuple)
         } yield {
           assertTrue(t1 == Test(None, None)) &&
           assertTrue(t2 == Test(None, Some("str"))) &&
@@ -128,7 +120,7 @@ object WriteSuite extends H2DatabaseSpec with WriteSuitePlatform {
       },
       test("parameterized") {
 
-        def insert[A](a: A)(implicit W: Write[A]) = {
+        def insert[A](a: A)(using Write[A]) = {
           Update[A]("INSERT INTO test_write_p (v, s) VALUES (?, ?)").withUniqueGeneratedKeys[Test]("v", "s")(a)
         }
 
@@ -138,13 +130,13 @@ object WriteSuite extends H2DatabaseSpec with WriteSuitePlatform {
             None,
           ).run
 
-          t1 <- insert(Test(None, None))(Test.write)
-          t2 <- insert(Test(None, Some("str")))(Test.write)
-          t3 <- insert(Test(Some(3), Some("str")))(Test.write)
+          t1 <- insert(Test(None, None))(using Test.write)
+          t2 <- insert(Test(None, Some("str")))(using Test.write)
+          t3 <- insert(Test(Some(3), Some("str")))(using Test.write)
 
-          tup1 <- insert[(Option[Int], Option[String])]((None, None))(Test.writeTuple)
-          tup2 <- insert[(Option[Int], Option[String])]((None, Some("str")))(Test.writeTuple)
-          tup3 <- insert[(Option[Int], Option[String])]((Some(3), Some("str")))(Test.writeTuple)
+          tup1 <- insert[(Option[Int], Option[String])]((None, None))(using Test.writeTuple)
+          tup2 <- insert[(Option[Int], Option[String])]((None, Some("str")))(using Test.writeTuple)
+          tup3 <- insert[(Option[Int], Option[String])]((Some(3), Some("str")))(using Test.writeTuple)
         } yield {
           assertTrue(t1 == Test(None, None)) &&
           assertTrue(t2 == Test(None, Some("str"))) &&
@@ -180,21 +172,29 @@ object WriteSuite extends H2DatabaseSpec with WriteSuitePlatform {
         conn.transact
       },
     ),
-    suite("platform specific")(platformTests*),
+    test("derives") {
+      case class Foo(a: String, b: Int) derives Write
+      assertCompletes
+    },
+    test("does not auto derive with derives") {
+      val _ = illTyped("""
+        case class Foo(a: String, b: Int)
+        case class Bar(a: String, foo: Foo) derives Write
+      """)
+      assertCompletes
+    },
   )
 
-  case class Test(v: Option[Int], s: Option[String])
+  case class Test(v: Option[Int], s: Option[String]) derives Read
   object Test {
-    implicit val read: Read[Test] = Read.derived
     val write: Write[Test] = Write.derived
     val writeTuple = (Write[Option[Int]], Write[Option[String]]).tupled
   }
 
-  case class TestNested(n: Option[Test])
+  case class TestNested(n: Option[Test]) derives Read
   object TestNested {
-    implicit val read: Read[TestNested] = Read.derived
-    implicit val writeTest: Write[Test] = Test.write
-    implicit val write: Write[TestNested] = Write.derived
+    given Write[Test] = Test.write
+    given Write[TestNested] = Write.derived
   }
 
 }

@@ -56,61 +56,60 @@ object array {
   // are numerous aliases but these are the ones we need.
 
   private val boxedPairBoolean = boxedPair[java.lang.Boolean]("bit", "_bit")
-  implicit val unliftedBooleanArrayType: Meta[Array[java.lang.Boolean]] = boxedPairBoolean._1
-  implicit val liftedBooleanArrayType: Meta[Array[Option[java.lang.Boolean]]] = boxedPairBoolean._2
+  given unliftedBooleanArrayType: Meta[Array[java.lang.Boolean]] = boxedPairBoolean._1
+  given liftedBooleanArrayType: Meta[Array[Option[java.lang.Boolean]]] = boxedPairBoolean._2
 
   private val boxedPairShort = boxedPair[java.lang.Short]("int2", "_int2")
-  implicit val unliftedShortArrayType: Meta[Array[java.lang.Short]] = boxedPairShort._1
-  implicit val liftedShortArrayType: Meta[Array[Option[java.lang.Short]]] = boxedPairShort._2
+  given unliftedShortArrayType: Meta[Array[java.lang.Short]] = boxedPairShort._1
+  given liftedShortArrayType: Meta[Array[Option[java.lang.Short]]] = boxedPairShort._2
 
   private val boxedPairInteger = boxedPair[java.lang.Integer]("int4", "_int4")
-  implicit val unliftedIntegerArrayType: Meta[Array[java.lang.Integer]] = boxedPairInteger._1
-  implicit val liftedIntegerArrayType: Meta[Array[Option[java.lang.Integer]]] = boxedPairInteger._2
+  given unliftedIntegerArrayType: Meta[Array[java.lang.Integer]] = boxedPairInteger._1
+  given liftedIntegerArrayType: Meta[Array[Option[java.lang.Integer]]] = boxedPairInteger._2
 
   private val boxedPairLong = boxedPair[java.lang.Long]("int8", "_int8")
-  implicit val unliftedLongArrayType: Meta[Array[java.lang.Long]] = boxedPairLong._1
-  implicit val liftedLongArrayType: Meta[Array[Option[java.lang.Long]]] = boxedPairLong._2
+  given unliftedLongArrayType: Meta[Array[java.lang.Long]] = boxedPairLong._1
+  given liftedLongArrayType: Meta[Array[Option[java.lang.Long]]] = boxedPairLong._2
 
   private val boxedPairFloat = boxedPair[java.lang.Float]("float4", "_float4")
-  implicit val unliftedFloatArrayType: Meta[Array[java.lang.Float]] = boxedPairFloat._1
-  implicit val liftedFloatArrayType: Meta[Array[Option[java.lang.Float]]] = boxedPairFloat._2
+  given unliftedFloatArrayType: Meta[Array[java.lang.Float]] = boxedPairFloat._1
+  given liftedFloatArrayType: Meta[Array[Option[java.lang.Float]]] = boxedPairFloat._2
 
   private val boxedPairDouble = boxedPair[java.lang.Double]("float8", "_float8")
-  implicit val unliftedDoubleArrayType: Meta[Array[java.lang.Double]] = boxedPairDouble._1
-  implicit val liftedDoubleArrayType: Meta[Array[Option[java.lang.Double]]] = boxedPairDouble._2
+  given unliftedDoubleArrayType: Meta[Array[java.lang.Double]] = boxedPairDouble._1
+  given liftedDoubleArrayType: Meta[Array[Option[java.lang.Double]]] = boxedPairDouble._2
 
   private val boxedPairString = boxedPair[java.lang.String]("varchar", "_varchar", "_char", "_text", "_bpchar")
-  implicit val unliftedStringArrayType: Meta[Array[java.lang.String]] = boxedPairString._1
-  implicit val liftedStringArrayType: Meta[Array[Option[java.lang.String]]] = boxedPairString._2
+  given unliftedStringArrayType: Meta[Array[java.lang.String]] = boxedPairString._1
+  given liftedStringArrayType: Meta[Array[Option[java.lang.String]]] = boxedPairString._2
 
   private val boxedPairUUID = boxedPair[java.util.UUID]("uuid", "_uuid")
-  implicit val unliftedUUIDArrayType: Meta[Array[java.util.UUID]] = boxedPairUUID._1
-  implicit val liftedUUIDArrayType: Meta[Array[Option[java.util.UUID]]] = boxedPairUUID._2
+  given unliftedUUIDArrayType: Meta[Array[java.util.UUID]] = boxedPairUUID._1
+  given liftedUUIDArrayType: Meta[Array[Option[java.util.UUID]]] = boxedPairUUID._2
 
   private val boxedPairBigDecimal = boxedPair[java.math.BigDecimal]("numeric", "_decimal", "_numeric")
-  implicit val unliftedBigDecimalArrayType: Meta[Array[java.math.BigDecimal]] = boxedPairBigDecimal._1
-  implicit val iftedBigDecimalArrayType: Meta[Array[Option[java.math.BigDecimal]]] = boxedPairBigDecimal._2
+  given unliftedBigDecimalArrayType: Meta[Array[java.math.BigDecimal]] = boxedPairBigDecimal._1
+  given iftedBigDecimalArrayType: Meta[Array[Option[java.math.BigDecimal]]] = boxedPairBigDecimal._2
 
   private val boxedPairDate = boxedPair[java.sql.Date]("date", "_date")
-  implicit val unliftedDateArrayType: Meta[Array[java.sql.Date]] = boxedPairDate._1
-  implicit val liftedDateArrayType: Meta[Array[Option[java.sql.Date]]] = boxedPairDate._2
+  given unliftedDateArrayType: Meta[Array[java.sql.Date]] = boxedPairDate._1
+  given liftedDateArrayType: Meta[Array[Option[java.sql.Date]]] = boxedPairDate._2
 
-  implicit val unliftedLocalDateArrayType: Meta[Array[LocalDate]] =
+  given unliftedLocalDateArrayType: Meta[Array[LocalDate]] =
     unliftedDateArrayType.timap(_.map(_.toLocalDate))(_.map(java.sql.Date.valueOf))
-  implicit val liftedLocalDateArrayType: Meta[Array[Option[LocalDate]]] =
+  given liftedLocalDateArrayType: Meta[Array[Option[LocalDate]]] =
     liftedDateArrayType.timap(_.map(_.map(_.toLocalDate)))(_.map(_.map(java.sql.Date.valueOf)))
 
   private val boxedPairTimestamp = boxedPair[java.sql.Timestamp]("timestamp", "_timestamp")
-  implicit val unliftedTimestampArrayType: Meta[Array[java.sql.Timestamp]] = boxedPairTimestamp._1
-  implicit val liftedTimestampArrayType: Meta[Array[Option[java.sql.Timestamp]]] = boxedPairTimestamp._2
+  given unliftedTimestampArrayType: Meta[Array[java.sql.Timestamp]] = boxedPairTimestamp._1
+  given liftedTimestampArrayType: Meta[Array[Option[java.sql.Timestamp]]] = boxedPairTimestamp._2
 
   // Unboxed equivalents (actually identical in the lifted case). We require that B is the unboxed
   // equivalent of A, otherwise this will fail in spectacular fashion, and we're using a cast in the
   // lifted case because the representation is identical, assuming no nulls. In the long run this
   // may need to become something slower but safer. Unclear.
   @SuppressWarnings(Array("org.wartremover.warts.AsInstanceOf", "org.wartremover.warts.Null"))
-  private def unboxedPair[A >: Null <: AnyRef: ClassTag, B <: AnyVal: ClassTag](f: A => B, g: B => A)(
-    implicit
+  private def unboxedPair[A >: Null <: AnyRef: ClassTag, B <: AnyVal: ClassTag](f: A => B, g: B => A)(using
     boxed: Meta[Array[A]],
     boxedLifted: Meta[Array[Option[A]]],
   ): (Meta[Array[B]], Meta[Array[Option[B]]]) =
@@ -121,32 +120,32 @@ object array {
 
   // Arrays of lifted (nullable) and unlifted (non-nullable) AnyVals
   private val unboxedPairBoolean = unboxedPair[java.lang.Boolean, Boolean](Boolean2boolean, boolean2Boolean)
-  implicit val unliftedUnboxedBooleanArrayType: Meta[Array[Boolean]] = unboxedPairBoolean._1
-  implicit val liftedUnboxedBooleanArrayType: Meta[Array[Option[Boolean]]] = unboxedPairBoolean._2
+  given unliftedUnboxedBooleanArrayType: Meta[Array[Boolean]] = unboxedPairBoolean._1
+  given liftedUnboxedBooleanArrayType: Meta[Array[Option[Boolean]]] = unboxedPairBoolean._2
 
   private val unboxedPairShort = unboxedPair[java.lang.Short, Short](Short2short, short2Short)
-  implicit val unliftedUnboxedShortArrayType: Meta[Array[Short]] = unboxedPairShort._1
-  implicit val liftedUnboxedShortArrayType: Meta[Array[Option[Short]]] = unboxedPairShort._2
+  given unliftedUnboxedShortArrayType: Meta[Array[Short]] = unboxedPairShort._1
+  given liftedUnboxedShortArrayType: Meta[Array[Option[Short]]] = unboxedPairShort._2
 
   private val unboxedPairInteger = unboxedPair[java.lang.Integer, Int](Integer2int, int2Integer)
-  implicit val unliftedUnboxedIntegerArrayType: Meta[Array[Int]] = unboxedPairInteger._1
-  implicit val liftedUnboxedIntegerArrayType: Meta[Array[Option[Int]]] = unboxedPairInteger._2
+  given unliftedUnboxedIntegerArrayType: Meta[Array[Int]] = unboxedPairInteger._1
+  given liftedUnboxedIntegerArrayType: Meta[Array[Option[Int]]] = unboxedPairInteger._2
 
   private val unboxedPairLong = unboxedPair[java.lang.Long, Long](Long2long, long2Long)
-  implicit val unliftedUnboxedLongArrayType: Meta[Array[Long]] = unboxedPairLong._1
-  implicit val liftedUnboxedLongArrayType: Meta[Array[Option[Long]]] = unboxedPairLong._2
+  given unliftedUnboxedLongArrayType: Meta[Array[Long]] = unboxedPairLong._1
+  given liftedUnboxedLongArrayType: Meta[Array[Option[Long]]] = unboxedPairLong._2
 
   private val unboxedPairFloat = unboxedPair[java.lang.Float, Float](Float2float, float2Float)
-  implicit val unliftedUnboxedFloatArrayType: Meta[Array[Float]] = unboxedPairFloat._1
-  implicit val liftedUnboxedFloatArrayType: Meta[Array[Option[Float]]] = unboxedPairFloat._2
+  given unliftedUnboxedFloatArrayType: Meta[Array[Float]] = unboxedPairFloat._1
+  given liftedUnboxedFloatArrayType: Meta[Array[Option[Float]]] = unboxedPairFloat._2
 
   private val unboxedPairDouble = unboxedPair[java.lang.Double, Double](Double2double, double2Double)
-  implicit val unliftedUnboxedDoubleArrayType: Meta[Array[Double]] = unboxedPairDouble._1
-  implicit val liftedUnboxedDoubleArrayType: Meta[Array[Option[Double]]] = unboxedPairDouble._2
+  given unliftedUnboxedDoubleArrayType: Meta[Array[Double]] = unboxedPairDouble._1
+  given liftedUnboxedDoubleArrayType: Meta[Array[Option[Double]]] = unboxedPairDouble._2
 
   // Arrays of scala.BigDecimal - special case as BigDecimal can be null
   @SuppressWarnings(Array("org.wartremover.warts.Null"))
-  implicit val bigDecimalMeta: Meta[Array[BigDecimal]] =
+  given bigDecimalMeta: Meta[Array[BigDecimal]] =
     Meta[Array[java.math.BigDecimal]].timap(
       _.map(a => if (a == null) null else BigDecimal.apply(a)),
     )(
@@ -154,7 +153,7 @@ object array {
     )
 
   @SuppressWarnings(Array("org.wartremover.warts.Null"))
-  implicit val optionBigDecimalMeta: Meta[Array[Option[BigDecimal]]] =
+  given optionBigDecimalMeta: Meta[Array[Option[BigDecimal]]] =
     Meta[Array[Option[java.math.BigDecimal]]].timap(
       _.map(_.map(a => if (a == null) null else BigDecimal.apply(a))),
     )(

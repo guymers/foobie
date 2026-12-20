@@ -58,7 +58,7 @@ object connection {
     ps: PreparedStatement,
     rs: ResultSet,
     chunkSize: Int,
-  )(implicit A: Read[A], factory: Factory[A, F[A]]) extends Iterator[F[A]] {
+  )(using A: Read[A], factory: Factory[A, F[A]]) extends Iterator[F[A]] {
 
     private var nextChunk = Option.empty[F[A]]
     private var exhausted = false
@@ -144,8 +144,8 @@ object connection {
    * open. Rows are read lazily from the result set in groups of `chunkSize`.
    * @group Prepared Statements
    */
-  def iterator[F[_], A: Read](sql: String, prep: PreparedStatementIO[Unit], chunkSize: Int)(implicit
-    factory: Factory[A, F[A]],
+  def iterator[F[_], A: Read](sql: String, prep: PreparedStatementIO[Unit], chunkSize: Int)(using
+    Factory[A, F[A]],
   ): ConnectionIO[Iterator[F[A]]] =
     FC.prepareStatement(sql).flatMap { ps =>
       FC.embed(ps, FPS.setFetchSize(chunkSize) *> prep *> FPS.executeQuery)
@@ -184,7 +184,7 @@ object connection {
   def updateManyReturningGeneratedKeys[F[_]: Foldable, A: Write, K: Read](cols: List[String])(
     sql: String,
     fa: F[A],
-  )(implicit B: Factory[K, F[K]]): ConnectionIO[F[K]] = {
+  )(using B: Factory[K, F[K]]): ConnectionIO[F[K]] = {
     if (fa.isEmpty) {
       FC.delay(B.newBuilder.result())
     } else {

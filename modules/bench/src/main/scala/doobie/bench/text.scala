@@ -68,10 +68,7 @@ class text {
 }
 object text {
 
-  final case class Person(name: String, age: Int)
-  object Person {
-    implicit val write: Write[Person] = Write.derived
-  }
+  case class Person(name: String, age: Int) derives Write
 
   private val ddl: ConnectionIO[Unit] =
     sql"drop table if exists bench_person".update.run *>

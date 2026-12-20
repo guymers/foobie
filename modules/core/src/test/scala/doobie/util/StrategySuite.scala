@@ -131,7 +131,7 @@ object StrategySuite extends H2DatabaseSpec {
     transactor <- ZIO.service[Transactor[Task]]
     i = new Interp
     xa = Transactor.interpret[Task].set(transactor, i.ConnectionInterpreter)
-    result <- xa.trans(instance)(c).either
+    result <- xa.trans(using instance)(c).either
   } yield {
     (i, result)
   }
@@ -139,7 +139,7 @@ object StrategySuite extends H2DatabaseSpec {
 
 // an instrumented interpreter
 @SuppressWarnings(Array("org.wartremover.warts.Var"))
-class Interp extends KleisliInterpreter[Task]()(zio.interop.catz.asyncInstance[Any]) {
+class Interp extends KleisliInterpreter[Task](using zio.interop.catz.asyncInstance[Any]) {
 
   object Connection {
     var autoCommit: Option[Boolean] = None

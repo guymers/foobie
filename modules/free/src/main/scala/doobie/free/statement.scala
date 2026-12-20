@@ -32,7 +32,7 @@ object statement { module =>
   object StatementOp {
 
     // Given a Statement we can embed a StatementIO program in any algebra that understands embedding.
-    implicit val StatementOpEmbeddable: Embeddable[StatementOp, Statement] =
+    given StatementOpEmbeddable: Embeddable[StatementOp, Statement] =
       new Embeddable[StatementOp, Statement] {
         def embed[A](j: Statement, fa: FF[StatementOp, A]) = Embedded.Statement(j, fa)
       }
@@ -118,16 +118,16 @@ object statement { module =>
     }
 
     // Common operations for all algebras.
-    final case class Raw[A](f: Statement => A) extends StatementOp[A] {
+    case class Raw[A](f: Statement => A) extends StatementOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raw(f)
     }
-    final case class Embed[A](e: Embedded[A]) extends StatementOp[A] {
+    case class Embed[A](e: Embedded[A]) extends StatementOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.embed(e)
     }
-    final case class RaiseError[A](e: Throwable) extends StatementOp[A] {
+    case class RaiseError[A](e: Throwable) extends StatementOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raiseError(e)
     }
-    final case class HandleErrorWith[A](fa: StatementIO[A], f: Throwable => StatementIO[A]) extends StatementOp[A] {
+    case class HandleErrorWith[A](fa: StatementIO[A], f: Throwable => StatementIO[A]) extends StatementOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.handleErrorWith(fa)(f)
     }
     case object Monotonic extends StatementOp[FiniteDuration] {
@@ -136,27 +136,27 @@ object statement { module =>
     case object Realtime extends StatementOp[FiniteDuration] {
       def visit[F[_]](v: Visitor[F]) = v.realTime
     }
-    final case class Suspend[A](hint: Sync.Type, thunk: () => A) extends StatementOp[A] {
+    case class Suspend[A](hint: Sync.Type, thunk: () => A) extends StatementOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.suspend(hint)(thunk())
     }
-    final case class ForceR[A, B](fa: StatementIO[A], fb: StatementIO[B]) extends StatementOp[B] {
+    case class ForceR[A, B](fa: StatementIO[A], fb: StatementIO[B]) extends StatementOp[B] {
       def visit[F[_]](v: Visitor[F]) = v.forceR(fa)(fb)
     }
-    final case class Uncancelable[A](body: Poll[StatementIO] => StatementIO[A]) extends StatementOp[A] {
+    case class Uncancelable[A](body: Poll[StatementIO] => StatementIO[A]) extends StatementOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.uncancelable(body)
     }
-    final case class Poll1[A](poll: Any, fa: StatementIO[A]) extends StatementOp[A] {
+    case class Poll1[A](poll: Any, fa: StatementIO[A]) extends StatementOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.poll(poll, fa)
     }
     case object Canceled extends StatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.canceled
     }
-    final case class OnCancel[A](fa: StatementIO[A], fin: StatementIO[Unit]) extends StatementOp[A] {
+    case class OnCancel[A](fa: StatementIO[A], fin: StatementIO[Unit]) extends StatementOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.onCancel(fa, fin)
     }
 
     // Statement-specific operations.
-    final case class AddBatch(a: String) extends StatementOp[Unit] {
+    case class AddBatch(a: String) extends StatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.addBatch(a)
     }
     case object Cancel extends StatementOp[Unit] {
@@ -174,25 +174,25 @@ object statement { module =>
     case object CloseOnCompletion extends StatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.closeOnCompletion
     }
-    final case class EnquoteIdentifier(a: String, b: Boolean) extends StatementOp[String] {
+    case class EnquoteIdentifier(a: String, b: Boolean) extends StatementOp[String] {
       def visit[F[_]](v: Visitor[F]) = v.enquoteIdentifier(a, b)
     }
-    final case class EnquoteLiteral(a: String) extends StatementOp[String] {
+    case class EnquoteLiteral(a: String) extends StatementOp[String] {
       def visit[F[_]](v: Visitor[F]) = v.enquoteLiteral(a)
     }
-    final case class EnquoteNCharLiteral(a: String) extends StatementOp[String] {
+    case class EnquoteNCharLiteral(a: String) extends StatementOp[String] {
       def visit[F[_]](v: Visitor[F]) = v.enquoteNCharLiteral(a)
     }
-    final case class Execute(a: String) extends StatementOp[Boolean] {
+    case class Execute(a: String) extends StatementOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.execute(a)
     }
-    final case class Execute1(a: String, b: Array[Int]) extends StatementOp[Boolean] {
+    case class Execute1(a: String, b: Array[Int]) extends StatementOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.execute(a, b)
     }
-    final case class Execute2(a: String, b: Array[String]) extends StatementOp[Boolean] {
+    case class Execute2(a: String, b: Array[String]) extends StatementOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.execute(a, b)
     }
-    final case class Execute3(a: String, b: Int) extends StatementOp[Boolean] {
+    case class Execute3(a: String, b: Int) extends StatementOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.execute(a, b)
     }
     case object ExecuteBatch extends StatementOp[Array[Int]] {
@@ -201,31 +201,31 @@ object statement { module =>
     case object ExecuteLargeBatch extends StatementOp[Array[Long]] {
       def visit[F[_]](v: Visitor[F]) = v.executeLargeBatch
     }
-    final case class ExecuteLargeUpdate(a: String) extends StatementOp[Long] {
+    case class ExecuteLargeUpdate(a: String) extends StatementOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.executeLargeUpdate(a)
     }
-    final case class ExecuteLargeUpdate1(a: String, b: Array[Int]) extends StatementOp[Long] {
+    case class ExecuteLargeUpdate1(a: String, b: Array[Int]) extends StatementOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.executeLargeUpdate(a, b)
     }
-    final case class ExecuteLargeUpdate2(a: String, b: Array[String]) extends StatementOp[Long] {
+    case class ExecuteLargeUpdate2(a: String, b: Array[String]) extends StatementOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.executeLargeUpdate(a, b)
     }
-    final case class ExecuteLargeUpdate3(a: String, b: Int) extends StatementOp[Long] {
+    case class ExecuteLargeUpdate3(a: String, b: Int) extends StatementOp[Long] {
       def visit[F[_]](v: Visitor[F]) = v.executeLargeUpdate(a, b)
     }
-    final case class ExecuteQuery(a: String) extends StatementOp[ResultSet] {
+    case class ExecuteQuery(a: String) extends StatementOp[ResultSet] {
       def visit[F[_]](v: Visitor[F]) = v.executeQuery(a)
     }
-    final case class ExecuteUpdate(a: String) extends StatementOp[Int] {
+    case class ExecuteUpdate(a: String) extends StatementOp[Int] {
       def visit[F[_]](v: Visitor[F]) = v.executeUpdate(a)
     }
-    final case class ExecuteUpdate1(a: String, b: Array[Int]) extends StatementOp[Int] {
+    case class ExecuteUpdate1(a: String, b: Array[Int]) extends StatementOp[Int] {
       def visit[F[_]](v: Visitor[F]) = v.executeUpdate(a, b)
     }
-    final case class ExecuteUpdate2(a: String, b: Array[String]) extends StatementOp[Int] {
+    case class ExecuteUpdate2(a: String, b: Array[String]) extends StatementOp[Int] {
       def visit[F[_]](v: Visitor[F]) = v.executeUpdate(a, b)
     }
-    final case class ExecuteUpdate3(a: String, b: Int) extends StatementOp[Int] {
+    case class ExecuteUpdate3(a: String, b: Int) extends StatementOp[Int] {
       def visit[F[_]](v: Visitor[F]) = v.executeUpdate(a, b)
     }
     case object GetConnection extends StatementOp[Connection] {
@@ -255,7 +255,7 @@ object statement { module =>
     case object GetMoreResults extends StatementOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.getMoreResults
     }
-    final case class GetMoreResults1(a: Int) extends StatementOp[Boolean] {
+    case class GetMoreResults1(a: Int) extends StatementOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.getMoreResults(a)
     }
     case object GetQueryTimeout extends StatementOp[Int] {
@@ -288,40 +288,40 @@ object statement { module =>
     case object IsPoolable extends StatementOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.isPoolable
     }
-    final case class IsSimpleIdentifier(a: String) extends StatementOp[Boolean] {
+    case class IsSimpleIdentifier(a: String) extends StatementOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.isSimpleIdentifier(a)
     }
-    final case class IsWrapperFor(a: Class[?]) extends StatementOp[Boolean] {
+    case class IsWrapperFor(a: Class[?]) extends StatementOp[Boolean] {
       def visit[F[_]](v: Visitor[F]) = v.isWrapperFor(a)
     }
-    final case class SetCursorName(a: String) extends StatementOp[Unit] {
+    case class SetCursorName(a: String) extends StatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setCursorName(a)
     }
-    final case class SetEscapeProcessing(a: Boolean) extends StatementOp[Unit] {
+    case class SetEscapeProcessing(a: Boolean) extends StatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setEscapeProcessing(a)
     }
-    final case class SetFetchDirection(a: Int) extends StatementOp[Unit] {
+    case class SetFetchDirection(a: Int) extends StatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setFetchDirection(a)
     }
-    final case class SetFetchSize(a: Int) extends StatementOp[Unit] {
+    case class SetFetchSize(a: Int) extends StatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setFetchSize(a)
     }
-    final case class SetLargeMaxRows(a: Long) extends StatementOp[Unit] {
+    case class SetLargeMaxRows(a: Long) extends StatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setLargeMaxRows(a)
     }
-    final case class SetMaxFieldSize(a: Int) extends StatementOp[Unit] {
+    case class SetMaxFieldSize(a: Int) extends StatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setMaxFieldSize(a)
     }
-    final case class SetMaxRows(a: Int) extends StatementOp[Unit] {
+    case class SetMaxRows(a: Int) extends StatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setMaxRows(a)
     }
-    final case class SetPoolable(a: Boolean) extends StatementOp[Unit] {
+    case class SetPoolable(a: Boolean) extends StatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setPoolable(a)
     }
-    final case class SetQueryTimeout(a: Int) extends StatementOp[Unit] {
+    case class SetQueryTimeout(a: Int) extends StatementOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setQueryTimeout(a)
     }
-    final case class Unwrap[T](a: Class[T]) extends StatementOp[T] {
+    case class Unwrap[T](a: Class[T]) extends StatementOp[T] {
       def visit[F[_]](v: Visitor[F]) = v.unwrap(a)
     }
 
@@ -332,7 +332,7 @@ object statement { module =>
   val unit: StatementIO[Unit] = FF.pure[StatementOp, Unit](())
   def pure[A](a: A): StatementIO[A] = FF.pure[StatementOp, A](a)
   def raw[A](f: Statement => A): StatementIO[A] = FF.liftF(Raw(f))
-  def embed[F[_], J, A](j: J, fa: FF[F, A])(implicit ev: Embeddable[F, J]): FF[StatementOp, A] =
+  def embed[F[_], J, A](j: J, fa: FF[F, A])(using ev: Embeddable[F, J]): FF[StatementOp, A] =
     FF.liftF(Embed(ev.embed(j, fa)))
   def raiseError[A](err: Throwable): StatementIO[A] = FF.liftF[StatementOp, A](RaiseError(err))
   def handleErrorWith[A](fa: StatementIO[A])(f: Throwable => StatementIO[A]): StatementIO[A] =
@@ -410,7 +410,7 @@ object statement { module =>
   private val monad = FF.catsFreeMonadForFree[StatementOp]
 
   // Typeclass instances for StatementIO
-  implicit val SyncStatementIO: Sync[StatementIO] =
+  given SyncStatementIO: Sync[StatementIO] =
     new Sync[StatementIO] {
       override val rootCancelScope = CancelScope.Cancelable
       override def pure[A](x: A): StatementIO[A] = monad.pure(x)
@@ -429,7 +429,7 @@ object statement { module =>
       override def onCancel[A](fa: StatementIO[A], fin: StatementIO[Unit]): StatementIO[A] = module.onCancel(fa, fin)
     }
 
-  implicit def MonoidStatementIO[A](implicit M: Monoid[A]): Monoid[StatementIO[A]] =
+  given MonoidStatementIO[A](using M: Monoid[A]): Monoid[StatementIO[A]] =
     new Monoid[StatementIO[A]] {
       override val empty = monad.pure(M.empty)
       override def combine(x: StatementIO[A], y: StatementIO[A]) =

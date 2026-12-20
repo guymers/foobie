@@ -13,7 +13,7 @@ import zoobie.Transactor
 
 object ManyRowsSuite extends PostgresDatabaseSpec {
 
-  implicit val readTuple: Read[(String, String)] = (Read[String], Read[String]).tupled
+  given Read[(String, String)] = (Read[String], Read[String]).tupled
 
   override val spec = suite("ManyRows")(
     test("select should take consistent memory") {

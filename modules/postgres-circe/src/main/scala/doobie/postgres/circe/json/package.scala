@@ -2,8 +2,6 @@
 // This software is licensed under the MIT License (MIT).
 // For more information see LICENSE or https://opensource.org/licenses/MIT
 
-package doobie.postgres.circe
+package doobie.postgres.circe.json
 
-package object json {
-  object instances extends doobie.postgres.circe.Instances.JsonInstances
-}
+object instances extends doobie.postgres.circe.Instances.JsonInstances

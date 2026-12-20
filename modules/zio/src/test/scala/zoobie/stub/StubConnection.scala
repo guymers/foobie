@@ -17,6 +17,7 @@ import java.util
 import java.util.Properties
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicInteger
+import scala.compiletime.uninitialized
 
 @SuppressWarnings(Array("org.wartremover.warts.Null"))
 class StubConnection(valid: Int => Boolean) extends Connection {
@@ -25,8 +26,8 @@ class StubConnection(valid: Int => Boolean) extends Connection {
   private var autoCommit = true
   private var readOnly = false
   private var networkTimeout = 0
-  private var catalog: String = _
-  private var schema: String = _
+  private var catalog: String = uninitialized
+  private var schema: String = uninitialized
   private var transactionIsolation = 0
 
   private val _numCommits = new AtomicInteger(0)

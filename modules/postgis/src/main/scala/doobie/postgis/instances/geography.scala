@@ -14,10 +14,10 @@ import scala.reflect.ClassTag
 
 object geography {
 
-  implicit val PGgeographyType: Meta[PGgeography] = Meta.Advanced.other[PGgeography]("geography")
+  given PGgeographyType: Meta[PGgeography] = Meta.Advanced.other[PGgeography]("geography")
 
   @SuppressWarnings(Array("org.wartremover.warts.AsInstanceOf", "org.wartremover.warts.Throw"))
-  private def geographyType[A >: Null <: Geometry: TypeName](implicit A: ClassTag[A]): Meta[A] =
+  private def geographyType[A >: Null <: Geometry: TypeName](using A: ClassTag[A]): Meta[A] =
     PGgeographyType.timap[A](g =>
       try A.runtimeClass.cast(g.getGeometry).asInstanceOf[A]
       catch {
@@ -25,11 +25,11 @@ object geography {
       },
     )(new PGgeography(_))
 
-  implicit val MultiLineStringType: Meta[MultiLineString] = geographyType[MultiLineString]
-  implicit val MultiPolygonType: Meta[MultiPolygon] = geographyType[MultiPolygon]
-  implicit val PointComposedGeomType: Meta[PointComposedGeom] = geographyType[PointComposedGeom]
-  implicit val LineStringType: Meta[LineString] = geographyType[LineString]
-  implicit val MultiPointType: Meta[MultiPoint] = geographyType[MultiPoint]
-  implicit val PolygonType: Meta[Polygon] = geographyType[Polygon]
-  implicit val PointType: Meta[Point] = geographyType[Point]
+  given MultiLineStringType: Meta[MultiLineString] = geographyType[MultiLineString]
+  given MultiPolygonType: Meta[MultiPolygon] = geographyType[MultiPolygon]
+  given PointComposedGeomType: Meta[PointComposedGeom] = geographyType[PointComposedGeom]
+  given LineStringType: Meta[LineString] = geographyType[LineString]
+  given MultiPointType: Meta[MultiPoint] = geographyType[MultiPoint]
+  given PolygonType: Meta[Polygon] = geographyType[Polygon]
+  given PointType: Meta[Point] = geographyType[Point]
 }

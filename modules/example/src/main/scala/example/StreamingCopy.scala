@@ -40,8 +40,8 @@ object StreamingCopy extends IOApp.Simple {
   )(
     sourceXA: Transactor[F],
     sinkXA: Transactor[F],
-  )(
-    implicit ev: MonadCancelThrow[F],
+  )(using
+    MonadCancelThrow[F],
   ): Stream[F, B] =
     fuseMapGeneric(source, identity[A], sink)(sourceXA, sinkXA)
 
@@ -58,8 +58,8 @@ object StreamingCopy extends IOApp.Simple {
   )(
     sourceXA: Transactor[F],
     sinkXA: Transactor[F],
-  )(
-    implicit ev: MonadCancelThrow[F],
+  )(using
+    MonadCancelThrow[F],
   ): Stream[F, C] = {
 
     // Interpret a ConnectionIO into a Kleisli arrow for F via the sink interpreter.
@@ -115,10 +115,7 @@ object StreamingCopy extends IOApp.Simple {
   }
 
   // A data type to move.
-  final case class City(id: Int, name: String, countrycode: String, district: String, population: Int)
-  object City {
-    implicit val read: Read[City] = Read.derived
-  }
+  case class City(id: Int, name: String, countrycode: String, district: String, population: Int) derives Read
 
   // A producer of cities, to be run on database 1
   def read: Stream[ConnectionIO, City] =

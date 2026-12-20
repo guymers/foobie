@@ -24,22 +24,22 @@ object CheckerTests extends IOSuite with IOChecker {
       ),
     )
 
-  test("trivial") { implicit transactor =>
+  test("trivial") { transactor =>
+    given Transactor[IO] = transactor
     check(sql"select 1".query[Int])
   }
 
-  test("fail") { implicit transactor =>
+  test("fail") { transactor =>
+    given Transactor[IO] = transactor
     check(sql"select 1".query[String]).map(expectation =>
       expectation.xor(success),
     )
   }
 
-  final case class Foo(x: Int)
-  object Foo {
-    implicit val read: Read[Foo] = Read.derived
-  }
+  case class Foo(x: Int) derives Read
 
-  test("trivial case-class") { implicit transactor =>
+  test("trivial case-class") { transactor =>
+    given Transactor[IO] = transactor
     check(sql"select 1".query[Foo])
   }
 

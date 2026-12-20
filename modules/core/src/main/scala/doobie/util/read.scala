@@ -69,20 +69,20 @@ trait Read[A] { self =>
 
 object Read extends Read1 {
 
-  def apply[A](implicit ev: Read[A]): ev.type = ev
+  def apply[A](using ev: Read[A]): ev.type = ev
 
-  implicit def tuple2[A, B](implicit A: Read[A], B: Read[B]): Read[(A, B)] = (A, B).tupled
-  implicit def tuple3[A, B, C](implicit A: Read[A], B: Read[B], C: Read[C]): Read[(A, B, C)] = (A, B, C).tupled
-  implicit def tuple4[A, B, C, D](implicit A: Read[A], B: Read[B], C: Read[C], D: Read[D]): Read[(A, B, C, D)] =
+  given tuple2[A, B](using A: Read[A], B: Read[B]): Read[(A, B)] = (A, B).tupled
+  given tuple3[A, B, C](using A: Read[A], B: Read[B], C: Read[C]): Read[(A, B, C)] = (A, B, C).tupled
+  given tuple4[A, B, C, D](using A: Read[A], B: Read[B], C: Read[C], D: Read[D]): Read[(A, B, C, D)] =
     (A, B, C, D).tupled
-  implicit def tuple5[A, B, C, D, E](implicit
+  given tuple5[A, B, C, D, E](using
     A: Read[A],
     B: Read[B],
     C: Read[C],
     D: Read[D],
     E: Read[E],
   ): Read[(A, B, C, D, E)] = (A, B, C, D, E).tupled
-  implicit def tuple6[A, B, C, D, E, F](implicit
+  given tuple6[A, B, C, D, E, F](using
     A: Read[A],
     B: Read[B],
     C: Read[C],
@@ -91,26 +91,24 @@ object Read extends Read1 {
     F: Read[F],
   ): Read[(A, B, C, D, E, F)] = (A, B, C, D, E, F).tupled
 
-  implicit val ReadApply: Apply[Read] = new Apply[Read] {
+  given ReadApply: Apply[Read] = new Apply[Read] {
     override def map[A, B](fa: Read[A])(f: A => B) = fa.map(f)
     override def ap[A, B](ff: Read[A => B])(fa: Read[A]) = fa.ap(ff)
     override def map2[A, B, Z](fa: Read[A], fb: Read[B])(f: (A, B) => Z) = fa.map2(fb)(f)
     override def product[A, B](fa: Read[A], fb: Read[B]) = fa.product(fb)
   }
 
-  implicit val unit: Read[Unit] = new Read[Unit] {
+  given unit: Read[Unit] = new Read[Unit] {
     override val gets = ArraySeq.empty
     override def unsafeGet(rs: ResultSet, i: Int) = ()
   }
 
-  implicit def fromGet[A](implicit G: Get[A]): Read[A] = new Read[A] {
+  given fromGet[A](using G: Get[A]): Read[A] = new Read[A] {
     override val gets = ArraySeq((G, NoNulls))
     override def unsafeGet(rs: ResultSet, i: Int) = G.unsafeGetNonNullable(rs, i)
   }
 
-  implicit def fromGetOption[A](implicit G: Get[A], ev: A <:!< Option[?]): Read[Option[A]] = {
-    val _ = ev
-
+  given fromGetOption[A](using G: Get[A], ev: A <:!< Option[?]): Read[Option[A]] = {
     new Read[Option[A]] {
       override val gets = ArraySeq((G, Nullable))
       override def unsafeGet(rs: ResultSet, i: Int) = G.unsafeGetNullable(rs, i)
@@ -136,11 +134,9 @@ object Read extends Read1 {
   }
 }
 
-sealed trait Read1 extends ReadPlatform { this: Read.type =>
+sealed trait Read1 extends ReadDerive { this: Read.type =>
 
-  implicit def optional[A](implicit R: Read[A], ev: A <:!< Option[?]): Read[Option[A]] = {
-    val _ = ev
-
+  given optional[A](using R: Read[A], ev: A <:!< Option[?]): Read[Option[A]] = {
     new Read[Option[A]] {
       override val gets = R.gets.map { case (g, _) => (g, Nullable) }
       @SuppressWarnings(Array("org.wartremover.warts.Var", "org.wartremover.warts.While"))

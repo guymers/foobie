@@ -36,8 +36,8 @@ object query {
    */
   trait Query[A, B] { outer =>
 
-    protected implicit val write: Write[A]
-    protected implicit val read: Read[B]
+    protected given write: Write[A]
+    protected given read: Read[B]
 
     /**
      * The SQL string.
@@ -106,7 +106,7 @@ object query {
      * remains open.
      * @group Results
      */
-    def iteratorWithChunkSize[F[_]](a: A, chunkSize: Int)(implicit f: Factory[B, F[B]]): ConnectionIO[Iterator[F[B]]] =
+    def iteratorWithChunkSize[F[_]](a: A, chunkSize: Int)(using Factory[B, F[B]]): ConnectionIO[Iterator[F[B]]] =
       HC.iterator[F, B](sql, HPS.set(a), chunkSize)
 
     /**
@@ -116,7 +116,7 @@ object query {
      * connection that created it remains open.
      * @group Results
      */
-    def iterator[F[_]](a: A)(implicit f: Factory[B, F[B]]): ConnectionIO[Iterator[F[B]]] =
+    def iterator[F[_]](a: A)(using Factory[B, F[B]]): ConnectionIO[Iterator[F[B]]] =
       iteratorWithChunkSize[F](a, DefaultChunkSize)
 
     /**
@@ -124,7 +124,7 @@ object query {
      * yielding an `F[B]`. This is the fastest way to accumulate a collection.
      * @group Results
      */
-    def to[F[_]](a: A)(implicit f: Factory[B, F[B]]): ConnectionIO[F[B]] =
+    def to[F[_]](a: A)(using Factory[B, F[B]]): ConnectionIO[F[B]] =
       withPrepareStatement(a, HRS.build[F, B])
 
     /**
@@ -134,8 +134,8 @@ object query {
      * call only when B is (K, V).
      * @group Results
      */
-    def toMap[K, V](a: A)(implicit ev: B =:= (K, V), f: Factory[(K, V), Map[K, V]]): ConnectionIO[Map[K, V]] =
-      withPrepareStatement(a, HRS.buildPair[Map, K, V](f, read.map(ev)))
+    def toMap[K, V](a: A)(using ev: B =:= (K, V), f: Factory[(K, V), Map[K, V]]): ConnectionIO[Map[K, V]] =
+      withPrepareStatement(a, HRS.buildPair[Map, K, V](using f, read.map(ev)))
 
     /**
      * Apply the argument `a` to construct a program in [[ConnectionIO]]
@@ -179,8 +179,8 @@ object query {
     /** @group Transformations */
     def map[C](f: B => C): Query[A, C] =
       new Query[A, C] {
-        val write = outer.write
-        val read = outer.read.map(f)
+        given write: Write[A] = outer.write
+        given read: Read[C] = outer.read.map(f)
         def sql = outer.sql
         def pos = outer.pos
       }
@@ -188,8 +188,8 @@ object query {
     /** @group Transformations */
     def contramap[C](f: C => A): Query[C, B] =
       new Query[C, B] {
-        val write = outer.write.contramap(f)
-        val read = outer.read
+        given write: Write[C] = outer.write.contramap(f)
+        given read: Read[B] = outer.read
         def sql = outer.sql
         def pos = outer.pos
       }
@@ -207,10 +207,10 @@ object query {
         def analysis = outer.analysis
         def outputAnalysis = outer.outputAnalysis
         def streamWithChunkSize(n: Int) = outer.streamWithChunkSize(a, n)
-        override def iteratorWithChunkSize[F[_]](n: Int)(implicit f: Factory[B, F[B]]) = outer.iteratorWithChunkSize[F](a, n)
+        override def iteratorWithChunkSize[F[_]](n: Int)(using Factory[B, F[B]]) = outer.iteratorWithChunkSize[F](a, n)
         def accumulate[F[_]: Alternative] = outer.accumulate[F](a)
-        def to[F[_]](implicit f: Factory[B, F[B]]) = outer.to[F](a)
-        def toMap[K, V](implicit ev: B =:= (K, V), f: Factory[(K, V), Map[K, V]]) = outer.toMap(a)
+        def to[F[_]](using Factory[B, F[B]]) = outer.to[F](a)
+        def toMap[K, V](using B =:= (K, V), Factory[(K, V), Map[K, V]]) = outer.toMap(a)
         def unique = outer.unique(a)
         def option = outer.option(a)
         def nel = outer.nel(a)
@@ -230,28 +230,28 @@ object query {
      * @group Constructors
      */
     @SuppressWarnings(Array("org.wartremover.warts.DefaultArguments"))
-    def apply[A, B](sql0: String, pos0: Option[Pos] = None)(implicit
+    def apply[A, B](sql0: String, pos0: Option[Pos] = None)(using
       A: Write[A],
       B: Read[B],
     ): Query[A, B] = new Query[A, B] {
-      val write = A
-      val read = B
+      given write: Write[A] = A
+      given read: Read[B] = B
       val sql = sql0
       val pos = pos0
     }
 
     /** @group Typeclass Instances */
-    implicit val queryProfunctor: Profunctor[Query] = new Profunctor[Query] {
+    given queryProfunctor: Profunctor[Query] = new Profunctor[Query] {
       override def dimap[A, B, C, D](fab: Query[A, B])(f: C => A)(g: B => D) = fab.contramap(f).map(g)
     }
 
     /** @group Typeclass Instances */
-    implicit def queryCovariant[A]: Functor[Query[A, *]] = new Functor[Query[A, *]] {
+    given queryCovariant[A]: Functor[[B] =>> Query[A, B]] = new Functor[[B] =>> Query[A, B]] {
       override def map[B, C](fa: Query[A, B])(f: B => C) = fa.map(f)
     }
 
     /** @group Typeclass Instances */
-    implicit def queryContravariant[B]: Contravariant[Query[*, B]] = new Contravariant[Query[*, B]] {
+    given queryContravariant[B]: Contravariant[[A] =>> Query[A, B]] = new Contravariant[[A] =>> Query[A, B]] {
       override def contramap[A, C](fa: Query[A, B])(f: C => A) = fa.contramap(f)
     }
 
@@ -324,7 +324,7 @@ object query {
      * while the connection that created it remains open.
      * @group Results
      */
-    def iterator[F[_]](implicit f: Factory[B, F[B]]): ConnectionIO[Iterator[F[B]]] =
+    def iterator[F[_]](using Factory[B, F[B]]): ConnectionIO[Iterator[F[B]]] =
       iteratorWithChunkSize[F](DefaultChunkSize)
 
     /**
@@ -333,7 +333,7 @@ object query {
      * connection that created it remains open.
      * @group Results
      */
-    def iteratorWithChunkSize[F[_]](chunkSize: Int)(implicit f: Factory[B, F[B]]): ConnectionIO[Iterator[F[B]]] =
+    def iteratorWithChunkSize[F[_]](chunkSize: Int)(using f: Factory[B, F[B]]): ConnectionIO[Iterator[F[B]]] =
       // implementation for binary compatability
       streamWithChunkSize(chunkSize)
         .chunkN(chunkSize)
@@ -348,7 +348,7 @@ object query {
      * collection.
      * @group Results
      */
-    def to[F[_]](implicit f: Factory[B, F[B]]): ConnectionIO[F[B]]
+    def to[F[_]](using Factory[B, F[B]]): ConnectionIO[F[B]]
 
     /**
      * Apply the argument `a` to construct a program in [[ConnectionIO]]
@@ -357,7 +357,7 @@ object query {
      * call only when B is (K, V).
      * @group Results
      */
-    def toMap[K, V](implicit ev: B =:= (K, V), f: Factory[(K, V), Map[K, V]]): ConnectionIO[Map[K, V]]
+    def toMap[K, V](using B =:= (K, V), Factory[(K, V), Map[K, V]]): ConnectionIO[Map[K, V]]
 
     /**
      * Program in [[ConnectionIO]] yielding an `F[B]` accumulated via
@@ -408,7 +408,7 @@ object query {
       Query[Unit, A](sql, pos).toQuery0(())
 
     /** @group Typeclass Instances */
-    implicit val queryFunctor: Functor[Query0] = new Functor[Query0] {
+    given queryFunctor: Functor[Query0] = new Functor[Query0] {
       override def map[A, B](fa: Query0[A])(f: A => B) = fa.map(f)
     }
 

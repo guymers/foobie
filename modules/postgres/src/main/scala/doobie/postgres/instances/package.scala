@@ -2,12 +2,9 @@
 // This software is licensed under the MIT License (MIT).
 // For more information see LICENSE or https://opensource.org/licenses/MIT
 
-package doobie.postgres
+package doobie.postgres.instances
 
 import cats.Show
 import org.postgresql.util.PGobject
 
-package object instances {
-
-  implicit val showPGobject: Show[PGobject] = Show.show(_.getValue.take(250))
-}
+given showPGobject: Show[PGobject] = Show.show(_.getValue.take(250))
