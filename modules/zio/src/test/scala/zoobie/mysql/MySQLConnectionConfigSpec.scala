@@ -22,8 +22,8 @@ object MySQLConnectionConfigSpec extends ZIOSpecDefault {
       }
       assertTrue(results == MySQLConnectionConfig.SslMode.values.toList.map(m => (m.value, m.value)))
     },
-    test("uses local transaction state by default") {
-      assertTrue(config.props.getProperty("useLocalTransactionState") == "true")
+    test("does not enable local transaction state by default") {
+      assertTrue(!config.props.containsKey("useLocalTransactionState"))
     },
     test("uses a 10 second connect timeout by default") {
       assertTrue(config.props.getProperty("connectTimeout") == "10000")
@@ -31,12 +31,12 @@ object MySQLConnectionConfigSpec extends ZIOSpecDefault {
     test("supplied properties take precedence over the defaults") {
       val props = config.copy(
         properties = Map(
-          "useLocalTransactionState" -> "false",
+          "useLocalTransactionState" -> "true",
           "connectTimeout" -> "5000",
           "sslMode" -> "REQUIRED",
         ),
       ).props
-      assertTrue(props.getProperty("useLocalTransactionState") == "false") &&
+      assertTrue(props.getProperty("useLocalTransactionState") == "true") &&
       assertTrue(props.getProperty("connectTimeout") == "5000") &&
       assertTrue(props.getProperty("sslMode") == "REQUIRED")
     },

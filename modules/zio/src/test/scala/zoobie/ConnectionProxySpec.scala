@@ -164,7 +164,7 @@ object ConnectionProxySpec extends ZIOSpecDefault {
       assertTrue(stub.numCommits == 0)
     },
     test("always rolls back on close when auto-commit is off, even after a commit") {
-      // whether a transaction is open is not tracked, the driver skips the rollback in this case
+      // whether a transaction is open is not tracked
       val stub = new StubConnection(_ => true)
       val c = proxy(stub)
       c.setAutoCommit(false)

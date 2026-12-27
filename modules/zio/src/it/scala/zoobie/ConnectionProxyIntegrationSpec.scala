@@ -17,11 +17,14 @@ import java.util.concurrent.atomic.AtomicReference
 object ConnectionProxyIntegrationSpec extends ZIOSpecDefault {
 
   override val spec = suite("ConnectionProxyIntegrationSpec")(
-    tests("PostgreSQL", postgres.url, postgres.props, transactionIdle = c => Some(postgresTransactionIdle(c))),
-    tests("MySQL", mysql.url, mysql.props, transactionIdle = _ => None),
+    suite("PostgreSQL")(commonTests("PostgreSQL", postgres.url, postgres.props, transactionIdle = c => Some(postgresTransactionIdle(c)))*),
+    suite("MySQL")(
+      (commonTests("MySQL", mysql.url, mysql.props, transactionIdle = _ => None) :+
+        mysqlStoredProcedureRollbackTest)*,
+    ),
   )
 
-  private def tests(name: String, url: String, props: Properties, transactionIdle: Connection => Option[Boolean]) = {
+  private def commonTests(name: String, url: String, props: Properties, transactionIdle: Connection => Option[Boolean]) = {
 
     /**
      * A pool of one connection and a way to get the underlying connection it
@@ -38,7 +41,7 @@ object ConnectionProxyIntegrationSpec extends ZIOSpecDefault {
       _ <- use(pool)(execute(_, "CREATE TEMPORARY TABLE proxy_it (id INT)"))
     } yield (pool, () => physicalRef.get)
 
-    suite(name)(
+    List(
       test("uncommitted work is rolled back when the connection is returned") {
         for {
           s <- setup
@@ -114,6 +117,55 @@ object ConnectionProxyIntegrationSpec extends ZIOSpecDefault {
       },
     )
   }
+
+  private def mysqlStoredProcedureRollbackTest =
+    test("partial work from a failing first statement is rolled back") {
+      val proc = "proxy_it_partial_fail"
+      val create = ZIO.attemptBlocking(DriverManager.getConnection(mysql.url, mysql.props)).mapError(DatabaseError.Connection(_))
+      for {
+        pool <- ConnectionPool.create(create, config("MySQL-proc"))
+        _ <- use(pool)(execute(_, "CREATE TEMPORARY TABLE proxy_it (id INT)"))
+        _ <- ZIO.acquireRelease(
+          use(pool) { c =>
+            execute(c, s"DROP PROCEDURE IF EXISTS $proc")
+            execute(
+              c,
+              s"""CREATE PROCEDURE $proc()
+                |BEGIN
+                |  INSERT INTO proxy_it VALUES (1);
+                |  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'boom';
+                |END""".stripMargin,
+            )
+          },
+        )(_ => use(pool)(execute(_, s"DROP PROCEDURE IF EXISTS $proc")).ignore)
+        // Mirrors Transactor.fromPoolTransactional: Strategy.default rolls back on error before the proxy closes.
+        withExplicitRollback <- use(pool) { c =>
+          c.setAutoCommit(false)
+          try {
+            execute(c, s"CALL $proc()")
+          } finally {
+            c.rollback()
+          }
+        }.either
+        rowsAfterExplicitRollback <- use(pool)(count)
+        // Error caught inside the checkout without calling rollback(), relying on ConnectionProxy.close().
+        caughtWithoutRollback <- use(pool) { c =>
+          c.setAutoCommit(false)
+          try {
+            execute(c, s"CALL $proc()")
+            false
+          } catch {
+            case _: java.sql.SQLException => true
+          }
+        }
+        rowsAfterProxyRollback <- use(pool)(count)
+      } yield {
+        assertTrue(withExplicitRollback.isLeft) &&
+        assertTrue(rowsAfterExplicitRollback == 0) &&
+        assertTrue(caughtWithoutRollback) &&
+        assertTrue(rowsAfterProxyRollback == 0)
+      }
+    }
 
   private def use[A](pool: ConnectionPool)(f: Connection => A): ZIO[Any, Throwable, A] = ZIO.scoped[Any] {
     pool.get.flatMap(c => ZIO.attemptBlocking(f(c)))
