@@ -157,6 +157,7 @@ object ConnectionProxyIntegrationSpec extends ZIOSpecDefault {
     username = "postgres",
     password = Password("password"),
     applicationName = "doobie",
+    sslMode = PostgreSQLConnectionConfig.SslMode.Disable,
   )
 
   private lazy val mysql = MySQLConnectionConfig(
@@ -164,6 +165,7 @@ object ConnectionProxyIntegrationSpec extends ZIOSpecDefault {
     database = "world",
     username = "root",
     password = Password("password"),
+    sslMode = MySQLConnectionConfig.SslMode.Required,
   )
 
   private def config(name: String) = ConnectionPoolConfig(

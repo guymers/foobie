@@ -11,9 +11,17 @@ object MySQLConnectionConfigSpec extends ZIOSpecDefault {
     database = "db",
     username = "user",
     password = Password("password"),
+    sslMode = MySQLConnectionConfig.SslMode.VerifyIdentity,
   )
 
   override val spec = suite("MySQLConnectionConfig")(
+    test("sets sslMode from sslMode") {
+      val results = MySQLConnectionConfig.SslMode.values.toList.map { mode =>
+        val value = config.copy(sslMode = mode).props.getProperty("sslMode")
+        (value, com.mysql.cj.conf.PropertyDefinitions.SslMode.valueOf(value).name)
+      }
+      assertTrue(results == MySQLConnectionConfig.SslMode.values.toList.map(m => (m.value, m.value)))
+    },
     test("uses local transaction state by default") {
       assertTrue(config.props.getProperty("useLocalTransactionState") == "true")
     },
@@ -21,9 +29,16 @@ object MySQLConnectionConfigSpec extends ZIOSpecDefault {
       assertTrue(config.props.getProperty("connectTimeout") == "10000")
     },
     test("supplied properties take precedence over the defaults") {
-      val props = config.copy(properties = Map("useLocalTransactionState" -> "false", "connectTimeout" -> "5000")).props
+      val props = config.copy(
+        properties = Map(
+          "useLocalTransactionState" -> "false",
+          "connectTimeout" -> "5000",
+          "sslMode" -> "REQUIRED",
+        ),
+      ).props
       assertTrue(props.getProperty("useLocalTransactionState") == "false") &&
-      assertTrue(props.getProperty("connectTimeout") == "5000")
+      assertTrue(props.getProperty("connectTimeout") == "5000") &&
+      assertTrue(props.getProperty("sslMode") == "REQUIRED")
     },
     test("does not include password in toString") {
       val cfg = config.copy(password = Password("super-secret"))

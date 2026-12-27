@@ -123,6 +123,7 @@ object PostgreSQLIntegrationSpec extends ZIOSpecDefault {
     username = "postgres",
     password = Password("password"),
     applicationName = "doobie",
+    sslMode = PostgreSQLConnectionConfig.SslMode.Disable,
   )
 
   private lazy val config = ConnectionPoolConfig(
