@@ -36,7 +36,16 @@ sealed abstract class Transactor { self =>
   /**
    * Executes each [[ConnectionIO]] in the stream individually on a connection
    * using the strategy.
+   *
+   * Unsafe for streams that share JDBC resources across steps (such as
+   * `Query.stream`, `Query0.stream`, or `Update.withGeneratedKeys`): statements
+   * and result sets created in one step remain bound to a pooled connection
+   * that has already been returned and may be in use by another caller.
    */
+  @deprecated(
+    "Unsafe for multi-step query/update streams because each step acquires and releases a separate connection; fs2 streaming is deprecated, use `Query#iterator` with `run` for chunked query results or `ZStream.paginate*` methods with `run`",
+    "0.19.0",
+  )
   def stream[A](s: Stream[ConnectionIO, A])(using Trace): ZStream[Any, DatabaseError, A] = {
     import zio.stream.interop.fs2z.*
 
@@ -53,6 +62,10 @@ sealed abstract class Transactor { self =>
    * be open until the stream completes. This means if the connection came from
    * a pool it will not be returned until the stream completes.
    */
+  @deprecated(
+    "fs2 streaming is deprecated and holds a connection and transaction open for the lifetime of the stream; use `Query#iterator` or `ZStream.paginate*` methods with `run`",
+    "0.19.0",
+  )
   def streamSingleConnection[A](s: Stream[ConnectionIO, A])(using Trace): ZStream[Any, DatabaseError, A] = {
     import zio.stream.interop.fs2z.*
 
