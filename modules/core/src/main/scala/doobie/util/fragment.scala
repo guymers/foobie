@@ -31,11 +31,32 @@ object fragment {
    * it has no externally observable properties. Fragments are eventually used
    * to construct a [[Query0]] or [[Update0]].
    */
-  final class Fragment(
-    protected val sql: String,
+  final class Fragment private (
+    protected val sqlParts: Chain[String],
     protected val elems: Chain[Elem],
     protected val pos: Option[Pos],
   ) {
+
+    def this(sql: String, elems: Chain[Elem], pos: Option[Pos]) = {
+      this(if (sql.isEmpty) Chain.empty else Chain.one(sql), elems, pos)
+    }
+
+    @SuppressWarnings(Array("org.wartremover.warts.While"))
+    protected lazy val sql: String = {
+      val it = sqlParts.iterator
+      if (!it.hasNext) ""
+      else {
+        val first = it.next()
+        if (!it.hasNext) first
+        else {
+          val sb = new java.lang.StringBuilder(first)
+          while (it.hasNext) {
+            val _ = sb.append(it.next())
+          }
+          sb.toString
+        }
+      }
+    }
 
     // Unfortunately we need to produce a Write for our list of elems, which is a bit of a grunt
     // but straightforward nonetheless. And it's stacksafe!
@@ -92,7 +113,7 @@ object fragment {
 
     /** Concatenate this fragment with another, yielding a larger fragment. */
     def ++(fb: Fragment): Fragment =
-      new Fragment(sql + fb.sql, elems ++ fb.elems, pos orElse fb.pos)
+      new Fragment(sqlParts ++ fb.sqlParts, elems ++ fb.elems, pos orElse fb.pos)
 
     @SuppressWarnings(Array("org.wartremover.warts.Overloading"))
     def stripMargin(marginChar: Char): Fragment =

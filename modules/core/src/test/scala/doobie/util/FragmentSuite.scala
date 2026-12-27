@@ -115,6 +115,13 @@ object FragmentSuite extends H2DatabaseSpec {
         frag.query[Int].unique.transact.map { result =>
           assertTrue(result == 1)
         }
+      } ::
+      test("repeated interpolation scales linearly") {
+        val n = 50000
+        val frag = (1 to n).foldLeft(Fragment.empty)((acc, i) => fr0"$acc$i,")
+        val internals = frag.internals
+        assertTrue(internals.sql == "?," * n) &&
+        assertTrue(internals.elements == (1 to n).toList)
       } :: Nil
     }),
   )

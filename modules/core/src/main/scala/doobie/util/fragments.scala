@@ -27,9 +27,10 @@ object fragments {
    * (?,?,...), ...)` if `a` corresponds to more than one element
    */
   def commas[F[_]: Reducible, A](fa: F[A])(using W: Write[A]): Fragment = {
-    val sql = if (W.length == 1) "?" else List.fill(W.length)("?").foldSmash("(", ",", ")")
+    val sql = if (W.length == 1) "?" else Iterator.fill(W.length)("?").mkString("(", ",", ")")
     val f = W.toFragment(_, sql)
-    fa.reduceLeftTo(f) { case (fragment, v) => fr0"$fragment, ${f(v)}" }
+    val sep = Fragment.const0(", ")
+    fa.reduceLeftTo(f) { (fragment, v) => fragment ++ sep ++ f(v) }
   }
 
   /**
