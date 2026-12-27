@@ -34,6 +34,41 @@ object FragmentsSuite extends H2DatabaseSpec {
       assertTrue(commas(NonEmptyList.of((1, true), (2, false))).query[Unit].sql == "(?,?), (?,?)") &&
       assertTrue(commas(NonEmptyList.of((1, true), (2, false), (3, true))).query[Unit].sql == "(?,?), (?,?), (?,?)")
     },
+    test("commas preserves parameter order and values") {
+      val frag = fr"SELECT ${commas(NonEmptyList.of(1, 2, 3))}"
+      frag.query[(Int, Int, Int)].unique.transact.map { result =>
+        assertTrue(result == (1, 2, 3))
+      }
+    },
+    test("commas for zero columns (Unit)") {
+      assertTrue(commas(NonEmptyList.one(())).query[Unit].sql == "()") &&
+      assertTrue(commas(NonEmptyList.of((), ())).query[Unit].sql == "(), ()")
+    },
+    test("commasId") {
+      assertTrue(commasId(1).internals.sql == "?") &&
+      assertTrue(commasId(1).internals.elements == List(1)) &&
+      assertTrue(commasId((1, true)).internals.sql == "(?,?)") &&
+      assertTrue(commasId((1, true)).internals.elements == List(1, true))
+    },
+    test("commas scales linearly for large inputs") {
+      val n = 100000
+      val values = (1 to n).toList
+      val nel = NonEmptyList.fromListUnsafe(values)
+      val frag = fr"SELECT id FROM t WHERE id IN (${commas(nel)})"
+      val expectedSql = "SELECT id FROM t WHERE id IN (" + Iterator.fill(n)("?").mkString(", ") + ") "
+      val internals = frag.internals
+      assertTrue(internals.sql == expectedSql) &&
+      assertTrue(internals.elements == values)
+    },
+    test("and/or scale linearly for large inputs") {
+      val n = 50000
+      val frags = List.tabulate(n)(i => fr"a = $i")
+      val combined = and(frags*)
+      val expectedSql = Iterator.fill(n)("(a = ? )").mkString(" AND ") + " "
+      val internals = combined.internals
+      assertTrue(internals.sql == expectedSql) &&
+      assertTrue(internals.elements == (0 until n).toList)
+    },
     suite("and")(
       test("many") {
         assertTrue(and(fs*).query[Unit].sql == "(? ) AND (? ) AND (? ) ")
