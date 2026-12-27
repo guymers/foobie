@@ -38,7 +38,7 @@ final class Meta[A](val get: Get[A], val put: Put[A]) {
 
   /** Variant of `timap` that allows the reading conversion to fail. */
   def tiemap[B: TypeName](f: A => Either[String, B])(g: B => A)(using Show[A]): Meta[B] =
-    new Meta(get.temap(f), put.contramap(g))
+    new Meta(get.temap(f), put.tcontramap(g))
 
 }
 

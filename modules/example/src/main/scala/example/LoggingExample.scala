@@ -2,7 +2,6 @@
 // This software is licensed under the MIT License (MIT).
 // For more information see LICENSE or https://opensource.org/licenses/MIT
 
-// relies on streaming, so no cats for now
 package example
 
 import cats.data.Kleisli
@@ -27,9 +26,7 @@ object LoggingExample extends IOApp.Simple {
     "",
   )
 
-  def run: IO[Unit] = {
-    val currentUser = IOLocal[Option[User]](None).unsafeRunSync()(runtime)
-
+  def run: IO[Unit] = IOLocal[Option[User]](None).flatMap { currentUser =>
     def logSQL[T](sql: String, result: Kleisli[IO, Connection, T]): Kleisli[IO, Connection, T] = {
       result.tapWithF { case (_, t) =>
         for {

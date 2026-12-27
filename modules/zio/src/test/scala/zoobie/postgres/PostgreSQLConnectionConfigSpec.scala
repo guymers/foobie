@@ -3,6 +3,7 @@ package zoobie.postgres
 import org.postgresql.PGProperty
 import zio.test.ZIOSpecDefault
 import zio.test.assertTrue
+import zoobie.Password
 
 object PostgreSQLConnectionConfigSpec extends ZIOSpecDefault {
 
@@ -10,7 +11,7 @@ object PostgreSQLConnectionConfigSpec extends ZIOSpecDefault {
     host = "localhost",
     database = "db",
     username = "user",
-    password = "password",
+    password = Password("password"),
     applicationName = "test",
   )
 
@@ -36,6 +37,11 @@ object PostgreSQLConnectionConfigSpec extends ZIOSpecDefault {
       assertTrue(host.getPort == 6432) &&
       assertTrue(PGProperty.PG_DBNAME.getOrDefault(props) == "override_db") &&
       assertTrue(PGProperty.READ_ONLY.getOrDefault(props) == "false")
+    },
+    test("does not include password in toString") {
+      val cfg = config.copy(password = Password("super-secret"))
+      assertTrue(!cfg.toString.contains("super-secret")) &&
+      assertTrue(PGProperty.PASSWORD.getOrDefault(cfg.props) == "super-secret")
     },
   )
 }

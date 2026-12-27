@@ -46,7 +46,6 @@ object copyout { module =>
       def handleErrorWith[A](fa: CopyOutIO[A])(f: Throwable => CopyOutIO[A]): F[A]
       def monotonic: F[FiniteDuration]
       def realTime: F[FiniteDuration]
-      def delay[A](thunk: => A): F[A]
       def suspend[A](hint: Sync.Type)(thunk: => A): F[A]
       def forceR[A, B](fa: CopyOutIO[A])(fb: CopyOutIO[B]): F[B]
       def uncancelable[A](body: Poll[CopyOutIO] => CopyOutIO[A]): F[A]
@@ -137,11 +136,9 @@ object copyout { module =>
   val unit: CopyOutIO[Unit] = FF.pure[CopyOutOp, Unit](())
   def pure[A](a: A): CopyOutIO[A] = FF.pure[CopyOutOp, A](a)
   def raw[A](f: PGCopyOut => A): CopyOutIO[A] = FF.liftF(Raw(f))
-  def embed[F[_], J, A](j: J, fa: FF[F, A])(using ev: Embeddable[F, J]): FF[CopyOutOp, A] =
-    FF.liftF(Embed(ev.embed(j, fa)))
+  def embed[F[_], J, A](j: J, fa: FF[F, A])(using ev: Embeddable[F, J]): FF[CopyOutOp, A] = FF.liftF(Embed(ev.embed(j, fa)))
   def raiseError[A](err: Throwable): CopyOutIO[A] = FF.liftF[CopyOutOp, A](RaiseError(err))
-  def handleErrorWith[A](fa: CopyOutIO[A])(f: Throwable => CopyOutIO[A]): CopyOutIO[A] =
-    FF.liftF[CopyOutOp, A](HandleErrorWith(fa, f))
+  def handleErrorWith[A](fa: CopyOutIO[A])(f: Throwable => CopyOutIO[A]): CopyOutIO[A] = FF.liftF[CopyOutOp, A](HandleErrorWith(fa, f))
   val monotonic = FF.liftF[CopyOutOp, FiniteDuration](Monotonic)
   val realtime = FF.liftF[CopyOutOp, FiniteDuration](Realtime)
   def delay[A](thunk: => A) = FF.liftF[CopyOutOp, A](Suspend(Sync.Type.Delay, () => thunk))
@@ -175,8 +172,7 @@ object copyout { module =>
       override def flatMap[A, B](fa: CopyOutIO[A])(f: A => CopyOutIO[B]): CopyOutIO[B] = monad.flatMap(fa)(f)
       override def tailRecM[A, B](a: A)(f: A => CopyOutIO[Either[A, B]]): CopyOutIO[B] = monad.tailRecM(a)(f)
       override def raiseError[A](e: Throwable): CopyOutIO[A] = module.raiseError(e)
-      override def handleErrorWith[A](fa: CopyOutIO[A])(f: Throwable => CopyOutIO[A]): CopyOutIO[A] =
-        module.handleErrorWith(fa)(f)
+      override def handleErrorWith[A](fa: CopyOutIO[A])(f: Throwable => CopyOutIO[A]): CopyOutIO[A] = module.handleErrorWith(fa)(f)
       override def monotonic: CopyOutIO[FiniteDuration] = module.monotonic
       override def realTime: CopyOutIO[FiniteDuration] = module.realtime
       override def suspend[A](hint: Sync.Type)(thunk: => A): CopyOutIO[A] = module.suspend(hint)(thunk)

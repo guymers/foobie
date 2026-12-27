@@ -13,6 +13,7 @@ import cats.~>
 import org.postgresql.PGConnection
 import org.postgresql.PGNotification
 import org.postgresql.copy.CopyManager as PGCopyManager
+import org.postgresql.fastpath.Fastpath
 import org.postgresql.jdbc.AutoSave
 import org.postgresql.jdbc.PreferQueryMode
 import org.postgresql.largeobject.LargeObjectManager
@@ -53,7 +54,6 @@ object pgconnection { module =>
       def handleErrorWith[A](fa: PGConnectionIO[A])(f: Throwable => PGConnectionIO[A]): F[A]
       def monotonic: F[FiniteDuration]
       def realTime: F[FiniteDuration]
-      def delay[A](thunk: => A): F[A]
       def suspend[A](hint: Sync.Type)(thunk: => A): F[A]
       def forceR[A, B](fa: PGConnectionIO[A])(fb: PGConnectionIO[B]): F[B]
       def uncancelable[A](body: Poll[PGConnectionIO] => PGConnectionIO[A]): F[A]
@@ -63,6 +63,7 @@ object pgconnection { module =>
 
       // PGConnection
       def addDataType(a: String, b: Class[? <: org.postgresql.util.PGobject]): F[Unit]
+      def alterUserPassword(a: String, b: Array[Char], c: String): F[Unit]
       def cancelQuery: F[Unit]
       def createArrayOf(a: String, b: AnyRef): F[SqlArray]
       def escapeIdentifier(a: String): F[String]
@@ -72,6 +73,7 @@ object pgconnection { module =>
       def getBackendPID: F[Int]
       def getCopyAPI: F[PGCopyManager]
       def getDefaultFetchSize: F[Int]
+      def getFastpathAPI: F[Fastpath]
       def getLargeObjectAPI: F[LargeObjectManager]
       def getNotifications: F[Array[PGNotification]]
       def getNotifications(a: Int): F[Array[PGNotification]]
@@ -79,11 +81,13 @@ object pgconnection { module =>
       def getParameterStatuses: F[java.util.Map[String, String]]
       def getPreferQueryMode: F[PreferQueryMode]
       def getPrepareThreshold: F[Int]
+      def getQueryTimeout: F[Int]
       def getReplicationAPI: F[PGReplicationConnection]
       def setAdaptiveFetch(a: Boolean): F[Unit]
       def setAutosave(a: AutoSave): F[Unit]
       def setDefaultFetchSize(a: Int): F[Unit]
       def setPrepareThreshold(a: Int): F[Unit]
+      def setQueryTimeout(a: Int): F[Unit]
 
     }
 
@@ -97,8 +101,7 @@ object pgconnection { module =>
     case class RaiseError[A](e: Throwable) extends PGConnectionOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.raiseError(e)
     }
-    case class HandleErrorWith[A](fa: PGConnectionIO[A], f: Throwable => PGConnectionIO[A])
-      extends PGConnectionOp[A] {
+    case class HandleErrorWith[A](fa: PGConnectionIO[A], f: Throwable => PGConnectionIO[A]) extends PGConnectionOp[A] {
       def visit[F[_]](v: Visitor[F]) = v.handleErrorWith(fa)(f)
     }
     case object Monotonic extends PGConnectionOp[FiniteDuration] {
@@ -130,6 +133,9 @@ object pgconnection { module =>
     case class AddDataType(a: String, b: Class[? <: org.postgresql.util.PGobject]) extends PGConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.addDataType(a, b)
     }
+    case class AlterUserPassword(a: String, b: Array[Char], c: String) extends PGConnectionOp[Unit] {
+      def visit[F[_]](v: Visitor[F]) = v.alterUserPassword(a, b, c)
+    }
     case object CancelQuery extends PGConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.cancelQuery
     }
@@ -157,6 +163,9 @@ object pgconnection { module =>
     case object GetDefaultFetchSize extends PGConnectionOp[Int] {
       def visit[F[_]](v: Visitor[F]) = v.getDefaultFetchSize
     }
+    case object GetFastpathAPI extends PGConnectionOp[Fastpath] {
+      def visit[F[_]](v: Visitor[F]) = v.getFastpathAPI
+    }
     case object GetLargeObjectAPI extends PGConnectionOp[LargeObjectManager] {
       def visit[F[_]](v: Visitor[F]) = v.getLargeObjectAPI
     }
@@ -178,6 +187,9 @@ object pgconnection { module =>
     case object GetPrepareThreshold extends PGConnectionOp[Int] {
       def visit[F[_]](v: Visitor[F]) = v.getPrepareThreshold
     }
+    case object GetQueryTimeout extends PGConnectionOp[Int] {
+      def visit[F[_]](v: Visitor[F]) = v.getQueryTimeout
+    }
     case object GetReplicationAPI extends PGConnectionOp[PGReplicationConnection] {
       def visit[F[_]](v: Visitor[F]) = v.getReplicationAPI
     }
@@ -193,6 +205,9 @@ object pgconnection { module =>
     case class SetPrepareThreshold(a: Int) extends PGConnectionOp[Unit] {
       def visit[F[_]](v: Visitor[F]) = v.setPrepareThreshold(a)
     }
+    case class SetQueryTimeout(a: Int) extends PGConnectionOp[Unit] {
+      def visit[F[_]](v: Visitor[F]) = v.setQueryTimeout(a)
+    }
 
   }
   import PGConnectionOp.*
@@ -201,11 +216,9 @@ object pgconnection { module =>
   val unit: PGConnectionIO[Unit] = FF.pure[PGConnectionOp, Unit](())
   def pure[A](a: A): PGConnectionIO[A] = FF.pure[PGConnectionOp, A](a)
   def raw[A](f: PGConnection => A): PGConnectionIO[A] = FF.liftF(Raw(f))
-  def embed[F[_], J, A](j: J, fa: FF[F, A])(using ev: Embeddable[F, J]): FF[PGConnectionOp, A] =
-    FF.liftF(Embed(ev.embed(j, fa)))
+  def embed[F[_], J, A](j: J, fa: FF[F, A])(using ev: Embeddable[F, J]): FF[PGConnectionOp, A] = FF.liftF(Embed(ev.embed(j, fa)))
   def raiseError[A](err: Throwable): PGConnectionIO[A] = FF.liftF[PGConnectionOp, A](RaiseError(err))
-  def handleErrorWith[A](fa: PGConnectionIO[A])(f: Throwable => PGConnectionIO[A]): PGConnectionIO[A] =
-    FF.liftF[PGConnectionOp, A](HandleErrorWith(fa, f))
+  def handleErrorWith[A](fa: PGConnectionIO[A])(f: Throwable => PGConnectionIO[A]): PGConnectionIO[A] = FF.liftF[PGConnectionOp, A](HandleErrorWith(fa, f))
   val monotonic = FF.liftF[PGConnectionOp, FiniteDuration](Monotonic)
   val realtime = FF.liftF[PGConnectionOp, FiniteDuration](Realtime)
   def delay[A](thunk: => A) = FF.liftF[PGConnectionOp, A](Suspend(Sync.Type.Delay, () => thunk))
@@ -219,8 +232,8 @@ object pgconnection { module =>
   def onCancel[A](fa: PGConnectionIO[A], fin: PGConnectionIO[Unit]) = FF.liftF[PGConnectionOp, A](OnCancel(fa, fin))
 
   // Smart constructors for PGConnection-specific operations.
-  def addDataType(a: String, b: Class[? <: org.postgresql.util.PGobject]): PGConnectionIO[Unit] =
-    FF.liftF(AddDataType(a, b))
+  def addDataType(a: String, b: Class[? <: org.postgresql.util.PGobject]): PGConnectionIO[Unit] = FF.liftF(AddDataType(a, b))
+  def alterUserPassword(a: String, b: Array[Char], c: String): PGConnectionIO[Unit] = FF.liftF(AlterUserPassword(a, b, c))
   val cancelQuery: PGConnectionIO[Unit] = FF.liftF(CancelQuery)
   def createArrayOf(a: String, b: AnyRef): PGConnectionIO[SqlArray] = FF.liftF(CreateArrayOf(a, b))
   def escapeIdentifier(a: String): PGConnectionIO[String] = FF.liftF(EscapeIdentifier(a))
@@ -230,6 +243,7 @@ object pgconnection { module =>
   val getBackendPID: PGConnectionIO[Int] = FF.liftF(GetBackendPID)
   val getCopyAPI: PGConnectionIO[PGCopyManager] = FF.liftF(GetCopyAPI)
   val getDefaultFetchSize: PGConnectionIO[Int] = FF.liftF(GetDefaultFetchSize)
+  val getFastpathAPI: PGConnectionIO[Fastpath] = FF.liftF(GetFastpathAPI)
   val getLargeObjectAPI: PGConnectionIO[LargeObjectManager] = FF.liftF(GetLargeObjectAPI)
   val getNotifications: PGConnectionIO[Array[PGNotification]] = FF.liftF(GetNotifications)
   def getNotifications(a: Int): PGConnectionIO[Array[PGNotification]] = FF.liftF(GetNotifications1(a))
@@ -237,11 +251,13 @@ object pgconnection { module =>
   val getParameterStatuses: PGConnectionIO[java.util.Map[String, String]] = FF.liftF(GetParameterStatuses)
   val getPreferQueryMode: PGConnectionIO[PreferQueryMode] = FF.liftF(GetPreferQueryMode)
   val getPrepareThreshold: PGConnectionIO[Int] = FF.liftF(GetPrepareThreshold)
+  val getQueryTimeout: PGConnectionIO[Int] = FF.liftF(GetQueryTimeout)
   val getReplicationAPI: PGConnectionIO[PGReplicationConnection] = FF.liftF(GetReplicationAPI)
   def setAdaptiveFetch(a: Boolean): PGConnectionIO[Unit] = FF.liftF(SetAdaptiveFetch(a))
   def setAutosave(a: AutoSave): PGConnectionIO[Unit] = FF.liftF(SetAutosave(a))
   def setDefaultFetchSize(a: Int): PGConnectionIO[Unit] = FF.liftF(SetDefaultFetchSize(a))
   def setPrepareThreshold(a: Int): PGConnectionIO[Unit] = FF.liftF(SetPrepareThreshold(a))
+  def setQueryTimeout(a: Int): PGConnectionIO[Unit] = FF.liftF(SetQueryTimeout(a))
 
   private val monad = FF.catsFreeMonadForFree[PGConnectionOp]
 
@@ -251,21 +267,17 @@ object pgconnection { module =>
       override val rootCancelScope = CancelScope.Cancelable
       override def pure[A](x: A): PGConnectionIO[A] = monad.pure(x)
       override def map[A, B](fa: PGConnectionIO[A])(f: A => B) = monad.map(fa)(f)
-      override def flatMap[A, B](fa: PGConnectionIO[A])(f: A => PGConnectionIO[B]): PGConnectionIO[B] =
-        monad.flatMap(fa)(f)
+      override def flatMap[A, B](fa: PGConnectionIO[A])(f: A => PGConnectionIO[B]): PGConnectionIO[B] = monad.flatMap(fa)(f)
       override def tailRecM[A, B](a: A)(f: A => PGConnectionIO[Either[A, B]]): PGConnectionIO[B] = monad.tailRecM(a)(f)
       override def raiseError[A](e: Throwable): PGConnectionIO[A] = module.raiseError(e)
-      override def handleErrorWith[A](fa: PGConnectionIO[A])(f: Throwable => PGConnectionIO[A]): PGConnectionIO[A] =
-        module.handleErrorWith(fa)(f)
+      override def handleErrorWith[A](fa: PGConnectionIO[A])(f: Throwable => PGConnectionIO[A]): PGConnectionIO[A] = module.handleErrorWith(fa)(f)
       override def monotonic: PGConnectionIO[FiniteDuration] = module.monotonic
       override def realTime: PGConnectionIO[FiniteDuration] = module.realtime
       override def suspend[A](hint: Sync.Type)(thunk: => A): PGConnectionIO[A] = module.suspend(hint)(thunk)
       override def forceR[A, B](fa: PGConnectionIO[A])(fb: PGConnectionIO[B]): PGConnectionIO[B] = module.forceR(fa)(fb)
-      override def uncancelable[A](body: Poll[PGConnectionIO] => PGConnectionIO[A]): PGConnectionIO[A] =
-        module.uncancelable(body)
+      override def uncancelable[A](body: Poll[PGConnectionIO] => PGConnectionIO[A]): PGConnectionIO[A] = module.uncancelable(body)
       override def canceled: PGConnectionIO[Unit] = module.canceled
-      override def onCancel[A](fa: PGConnectionIO[A], fin: PGConnectionIO[Unit]): PGConnectionIO[A] =
-        module.onCancel(fa, fin)
+      override def onCancel[A](fa: PGConnectionIO[A], fin: PGConnectionIO[Unit]): PGConnectionIO[A] = module.onCancel(fa, fin)
     }
 
   given MonoidPGConnectionIO[A](using M: Monoid[A]): Monoid[PGConnectionIO[A]] =

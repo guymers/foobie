@@ -29,7 +29,7 @@ object fragments {
   def commas[F[_]: Reducible, A](fa: F[A])(using W: Write[A]): Fragment = {
     val sql = if (W.length == 1) "?" else List.fill(W.length)("?").foldSmash("(", ",", ")")
     val f = W.toFragment(_, sql)
-    fa.reduceLeftTo(f) { case (fragment, v) => fr"$fragment, ${f(v)}" }
+    fa.reduceLeftTo(f) { case (fragment, v) => fr0"$fragment, ${f(v)}" }
   }
 
   /**

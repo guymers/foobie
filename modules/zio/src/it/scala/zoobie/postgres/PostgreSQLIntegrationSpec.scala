@@ -17,6 +17,7 @@ import zio.test.ZIOSpecDefault
 import zio.test.assertTrue
 import zoobie.ConnectionPoolConfig
 import zoobie.DatabaseError
+import zoobie.Password
 import zoobie.Transactor
 
 object PostgreSQLIntegrationSpec extends ZIOSpecDefault {
@@ -120,7 +121,7 @@ object PostgreSQLIntegrationSpec extends ZIOSpecDefault {
     host = "localhost",
     database = "world",
     username = "postgres",
-    password = "password",
+    password = Password("password"),
     applicationName = "doobie",
   )
 

@@ -39,6 +39,11 @@ sealed abstract class Get[A](
     if (rs.wasNull) None else Some(get.k(i))
   }
 
+  private[doobie] final def unsafeIsNull(rs: ResultSet, n: Int): Boolean = {
+    val _ = get.fi(rs, n)
+    rs.wasNull
+  }
+
   /**
    * Apply `f` to values retrieved by this `Get`. Prefer `tmap` when possible
    * because it will allow for better diagnostics when checking queries. Note

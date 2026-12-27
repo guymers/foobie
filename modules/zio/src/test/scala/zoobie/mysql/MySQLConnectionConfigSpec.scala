@@ -2,6 +2,7 @@ package zoobie.mysql
 
 import zio.test.ZIOSpecDefault
 import zio.test.assertTrue
+import zoobie.Password
 
 object MySQLConnectionConfigSpec extends ZIOSpecDefault {
 
@@ -9,7 +10,7 @@ object MySQLConnectionConfigSpec extends ZIOSpecDefault {
     host = "localhost",
     database = "db",
     username = "user",
-    password = "password",
+    password = Password("password"),
   )
 
   override val spec = suite("MySQLConnectionConfig")(
@@ -23,6 +24,11 @@ object MySQLConnectionConfigSpec extends ZIOSpecDefault {
       val props = config.copy(properties = Map("useLocalTransactionState" -> "false", "connectTimeout" -> "5000")).props
       assertTrue(props.getProperty("useLocalTransactionState") == "false") &&
       assertTrue(props.getProperty("connectTimeout") == "5000")
+    },
+    test("does not include password in toString") {
+      val cfg = config.copy(password = Password("super-secret"))
+      assertTrue(!cfg.toString.contains("super-secret")) &&
+      assertTrue(cfg.props.getProperty("password") == "super-secret")
     },
   )
 }

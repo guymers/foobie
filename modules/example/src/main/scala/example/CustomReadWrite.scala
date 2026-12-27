@@ -5,8 +5,6 @@
 package example
 
 import doobie.syntax.string.*
-import doobie.util.Get
-import doobie.util.Put
 import doobie.util.Read
 import doobie.util.Write
 import doobie.util.meta.Meta
@@ -17,10 +15,6 @@ import java.sql.Date
 object CustomReadWrite {
 
   case class PosixTime(time: Long)
-  object PosixTime {
-    given Get[PosixTime] = Get[Long].map(apply(_))
-    given Put[PosixTime] = Put[Long].contramap(_.time)
-  }
 
   // Create our base Meta by invariant mapping an existing one.
   given Meta[PosixTime] =

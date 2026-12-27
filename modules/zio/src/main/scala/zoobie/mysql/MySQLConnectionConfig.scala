@@ -1,5 +1,7 @@
 package zoobie.mysql
 
+import zoobie.Password
+
 import java.util.Properties
 
 /**
@@ -11,7 +13,7 @@ case class MySQLConnectionConfig(
   port: Int = 3306,
   database: String,
   username: String,
-  password: String,
+  password: Password,
   properties: Map[String, String] = Map.empty,
 ) {
   val url = s"jdbc:mysql://$host:${port.toString}/$database"
@@ -20,7 +22,7 @@ case class MySQLConnectionConfig(
   def props: Properties = {
     val p = new java.util.Properties
     p.setProperty("user", username)
-    p.setProperty("password", password)
+    p.setProperty("password", password.value)
 
     // By default, the driver sends every commit() and rollback() to the server. With this set it
     // uses the transaction state the server reports and skips them when no transaction is open.

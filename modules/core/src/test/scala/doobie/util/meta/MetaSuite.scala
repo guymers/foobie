@@ -41,6 +41,11 @@ object MetaSuite extends H2DatabaseSpec {
         assertTrue(result == Left(InvalidValue[String, Foo]("", "may not be empty")))
       }
     },
+    test("Meta.tiemap should preserve TypeName on Put") {
+      val meta = Meta[Foo]
+      assertTrue(meta.put.typeStack.head == meta.get.typeStack.head) &&
+      assertTrue(meta.put.typeStack.head.exists(_.endsWith("Foo")))
+    },
   )
 
   case class Foo(str: String)
