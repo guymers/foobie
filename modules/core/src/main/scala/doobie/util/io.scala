@@ -31,21 +31,22 @@ object io {
    */
   class IOActions[M[_]](using M: Sync[M]) {
 
-    private def delay[A](a: => A): M[A] = M.delay(a)
+    private def blocking[A](a: => A): M[A] = M.blocking(a)
+    private def interruptible[A](a: => A): M[A] = M.interruptible(a)
 
     /**
      * Print to `Console.out`
      * @group Console Operations
      */
     def putStr(s: String): M[Unit] =
-      delay(Console.out.print(s))
+      blocking(Console.out.print(s))
 
     /**
      * Print to `Console.out`
      * @group Console Operations
      */
     def putStrLn(s: String): M[Unit] =
-      delay(Console.out.println(s))
+      blocking(Console.out.println(s))
 
     /**
      * Copy a block from `is` to `os` using naked buffer `buf`, which will be
@@ -53,7 +54,7 @@ object io {
      * @group Stream Operations
      */
     def copyBlock(buf: Array[Byte])(is: InputStream, os: OutputStream): M[Int] =
-      delay(is.read(buf)) flatMap { n => delay(os.write(buf, 0, n)).whenA(n >= 0).as(n) }
+      interruptible(is.read(buf)) flatMap { n => interruptible(os.write(buf, 0, n)).whenA(n >= 0).as(n) }
 
     /**
      * Copy the contents of `file` to a `os` in blocks of size `bufSize`.
@@ -83,7 +84,7 @@ object io {
      * @group File Operations
      */
     def withFileInputStream[A](file: File)(f: FileInputStream => M[A]): M[A] =
-      delay(new FileInputStream(file)).bracket(f)(i => delay(i.close()))
+      blocking(new FileInputStream(file)).bracket(f)(i => blocking(i.close()))
 
     /**
      * Perform an operation with a `FileOutputStream`, which will be closed
@@ -91,14 +92,14 @@ object io {
      * @group File Operations
      */
     def withFileOutputStream[A](file: File)(f: FileOutputStream => M[A]): M[A] =
-      delay(new FileOutputStream(file)).bracket(f)(i => delay(i.close()))
+      blocking(new FileOutputStream(file)).bracket(f)(i => blocking(i.close()))
 
     /**
      * Flush `os`.
      * @group Stream Operations
      */
     def flush(os: OutputStream): M[Unit] =
-      delay(os.flush())
+      interruptible(os.flush())
 
   }
 
