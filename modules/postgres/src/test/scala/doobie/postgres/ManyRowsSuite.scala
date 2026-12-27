@@ -11,10 +11,13 @@ import zio.ZIO
 import zio.test.assertTrue
 import zoobie.Transactor
 
+import scala.annotation.nowarn
+
 object ManyRowsSuite extends PostgresDatabaseSpec {
 
   given Read[(String, String)] = (Read[String], Read[String]).tupled
 
+  @nowarn("cat=deprecation")
   override val spec = suite("ManyRows")(
     test("select should take consistent memory") {
       for {
