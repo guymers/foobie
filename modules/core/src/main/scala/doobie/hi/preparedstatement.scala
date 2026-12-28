@@ -69,12 +69,11 @@ object preparedstatement {
    * change.
    */
   def addBatchesAndExecute[F[_]: Foldable, A: Write](fa: F[A]): PreparedStatementIO[Int] = {
-    val ps = if (fa.isEmpty) {
-      delay(Nil)
+    if (fa.isEmpty) {
+      FPS.pure(0)
     } else {
-      addBatches(fa) *> executeBatch
+      (addBatches(fa) *> FPS.executeBatch).map(_.foldLeft(0)((acc, n) => acc + n.max(0))) // treat negatives (failures) as no rows updated
     }
-    ps.map(_.foldLeft(0)((acc, n) => acc + n.max(0))) // treat negatives (failures) as no rows updated
   }
 
   /**

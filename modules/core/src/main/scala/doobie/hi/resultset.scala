@@ -5,11 +5,7 @@
 package doobie.hi
 
 import cats.Alternative
-import cats.Monad
 import cats.data.NonEmptyList
-import cats.syntax.apply.*
-import cats.syntax.flatMap.*
-import cats.syntax.functor.*
 import cats.syntax.monad.*
 import doobie.FRS
 import doobie.enumerated.FetchDirection
@@ -24,6 +20,8 @@ import fs2.Stream
 import java.sql.ResultSetMetaData
 import java.sql.SQLWarning
 import scala.collection.Factory
+import scala.collection.immutable.ArraySeq
+import scala.collection.mutable
 
 /**
  * Module of high-level constructors for `ResultSetIO` actions.
@@ -140,21 +138,33 @@ object resultset {
    * Similar to `next >> get` but lifted into `Option`; returns `None` when no
    * more rows are available.
    */
-  def getNext[A: Read]: ResultSetIO[Option[A]] =
-    next >>= {
-      case true => get[A].map(Some(_))
-      case false => Monad[ResultSetIO].pure(None)
+  def getNext[A](using A: Read[A]): ResultSetIO[Option[A]] =
+    FRS.raw { rs =>
+      if (rs.next()) Some(A.unsafeGet(rs, 1))
+      else None
     }
 
   /**
    * Similar to `getNext` but reads `chunkSize` rows at a time (the final chunk
    * in a resultset may be smaller). A non-positive `chunkSize` yields an empty
-   * `Seq` and consumes no rows. This method delegates to `getNextChunkV` and
-   * widens to `Seq` for easier interoperability with streaming libraries that
-   * like `Seq` better.
+   * `Seq` and consumes no rows.
    */
-  def getNextChunk[A: Read](chunkSize: Int): ResultSetIO[Seq[A]] =
-    getNextChunkV[A](chunkSize).widen[Seq[A]]
+  @SuppressWarnings(Array(
+    "org.wartremover.warts.AsInstanceOf",
+    "org.wartremover.warts.MutableDataStructures",
+    "org.wartremover.warts.Var",
+    "org.wartremover.warts.While",
+  ))
+  def getNextChunk[A](chunkSize: Int)(using A: Read[A]): ResultSetIO[Seq[A]] =
+    FRS.raw { rs =>
+      var n = chunkSize
+      val b = mutable.ArrayBuilder.make[Any]
+      while (n > 0 && rs.next()) {
+        val _ = b += A.unsafeGet(rs, 1)
+        n -= 1
+      }
+      ArraySeq.unsafeWrapArray(b.result()).asInstanceOf[Seq[A]]
+    }
 
   /**
    * Similar to `getNext` but reads `chunkSize` rows at a time (the final chunk
@@ -183,11 +193,13 @@ object resultset {
    * @throws doobie.util.invariant.UnexpectedCursorPosition
    *   if there is not exactly one row remaining
    */
-  def getUnique[A: Read]: ResultSetIO[A] =
-    (getNext[A], next).tupled.flatMap {
-      case (Some(a), false) => FRS.delay(a)
-      case (Some(_), true) => FRS.raiseError(UnexpectedContinuation())
-      case (None, _) => FRS.raiseError(UnexpectedEnd())
+  @SuppressWarnings(Array("org.wartremover.warts.Throw"))
+  def getUnique[A](using A: Read[A]): ResultSetIO[A] =
+    FRS.raw { rs =>
+      if (!rs.next()) throw UnexpectedEnd()
+      val a = A.unsafeGet(rs, 1)
+      if (rs.next()) throw UnexpectedContinuation()
+      a
     }
 
   /**
@@ -196,11 +208,15 @@ object resultset {
    * @throws doobie.util.invariant.UnexpectedContinuation
    *   if there is more than one row remaining
    */
-  def getOption[A: Read]: ResultSetIO[Option[A]] =
-    (getNext[A], next).tupled.flatMap {
-      case (a @ Some(_), false) => FRS.delay(a)
-      case (Some(_), true) => FRS.raiseError(UnexpectedContinuation())
-      case (None, _) => FRS.delay(None)
+  @SuppressWarnings(Array("org.wartremover.warts.Throw"))
+  def getOption[A](using A: Read[A]): ResultSetIO[Option[A]] =
+    FRS.raw { rs =>
+      if (!rs.next()) None
+      else {
+        val a = A.unsafeGet(rs, 1)
+        if (rs.next()) throw UnexpectedContinuation()
+        Some(a)
+      }
     }
 
   /**
@@ -209,10 +225,20 @@ object resultset {
    * @throws doobie.util.invariant.UnexpectedEnd
    *   if there is not at least one row remaining
    */
-  def nel[A: Read]: ResultSetIO[NonEmptyList[A]] =
-    (getNext[A], list).tupled.flatMap {
-      case (Some(a), as) => FRS.delay(NonEmptyList(a, as))
-      case (None, _) => FRS.raiseError(UnexpectedEnd())
+  @SuppressWarnings(Array(
+    "org.wartremover.warts.MutableDataStructures",
+    "org.wartremover.warts.Throw",
+    "org.wartremover.warts.While",
+  ))
+  def nel[A](using A: Read[A]): ResultSetIO[NonEmptyList[A]] =
+    FRS.raw { rs =>
+      if (!rs.next()) throw UnexpectedEnd()
+      val head = A.unsafeGet(rs, 1)
+      val b = List.newBuilder[A]
+      while (rs.next()) {
+        val _ = b += A.unsafeGet(rs, 1)
+      }
+      NonEmptyList(head, b.result())
     }
 
   /**
