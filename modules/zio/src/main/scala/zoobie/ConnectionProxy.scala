@@ -18,9 +18,9 @@ import java.util.concurrent.atomic.AtomicReference
  * If auto-commit is off then on close the connection is always rolled back, so
  * uncommitted work is never kept. A transaction is only known about if
  * auto-commit is off, one started by executing SQL such as `BEGIN` while
- * auto-commit is on is not rolled back and must be finished by the caller. The
- * rollback does not reach the server if no transaction is open, PostgreSQL
- * checks this itself and MySQL does with `useLocalTransactionState`.
+ * auto-commit is on is not rolled back and must be finished by the caller.
+ * PostgreSQL skips sending the rollback to the server when no transaction is
+ * open.
  *
  * Auto-commit, read-only and transaction isolation are restored to the values
  * they had before they were first changed.
