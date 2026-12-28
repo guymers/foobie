@@ -40,6 +40,7 @@ object PostgresDatabaseSpec {
     username = "postgres",
     password = Password("password"),
     applicationName = "doobie",
+    sslMode = PostgreSQLConnectionConfig.SslMode.Disable,
   )
 
   val config = ConnectionPoolConfig(

@@ -39,6 +39,7 @@ object MySQLDatabaseSpec {
     database = "world",
     username = "root",
     password = Password("password"),
+    sslMode = MySQLConnectionConfig.SslMode.Required,
     properties = Map(
       // args from solution 2a https://docs.oracle.com/cd/E17952_01/connector-j-8.0-en/connector-j-time-instants.html
       "preserveInstants" -> "true",
