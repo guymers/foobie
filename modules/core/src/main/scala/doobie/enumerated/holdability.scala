@@ -11,13 +11,11 @@ import doobie.util.invariant.*
 
 import java.sql.ResultSet.*
 
-/** @group Types */
 enum Holdability(val toInt: Int) {
   case HoldCursorsOverCommit extends Holdability(HOLD_CURSORS_OVER_COMMIT)
   case CloseCursorsAtCommit extends Holdability(CLOSE_CURSORS_AT_COMMIT)
 }
 
-/** @group Modules */
 object Holdability {
 
   def fromInt(n: Int): Option[Holdability] =

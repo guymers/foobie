@@ -8,7 +8,6 @@ package doobie.enumerated
  * A simple newtype wrapper around JDBC SqlState values, which are always
  * vendor-specific. Vendor modules like '''doobie-postgres''' can provide
  * modules of defined values.
- * @group Types
  */
 opaque type SqlState = String
 object SqlState {

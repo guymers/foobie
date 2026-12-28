@@ -36,14 +36,12 @@ object io {
 
     /**
      * Print to `Console.out`
-     * @group Console Operations
      */
     def putStr(s: String): M[Unit] =
       blocking(Console.out.print(s))
 
     /**
      * Print to `Console.out`
-     * @group Console Operations
      */
     def putStrLn(s: String): M[Unit] =
       blocking(Console.out.println(s))
@@ -51,21 +49,18 @@ object io {
     /**
      * Copy a block from `is` to `os` using naked buffer `buf`, which will be
      * clobbered.
-     * @group Stream Operations
      */
     def copyBlock(buf: Array[Byte])(is: InputStream, os: OutputStream): M[Int] =
       interruptible(is.read(buf)) flatMap { n => interruptible(os.write(buf, 0, n)).whenA(n >= 0).as(n) }
 
     /**
      * Copy the contents of `file` to a `os` in blocks of size `bufSize`.
-     * @group File Operations
      */
     def copyFileToStream(bufSize: Int, file: File, os: OutputStream): M[Unit] =
       withFileInputStream(file)(copyStream(new Array[Byte](bufSize))(_, os))
 
     /**
      * Copy the remainder of `is` to `file` in blocks of size `bufSize`.
-     * @group File Operations
      */
     def copyStreamToFile(bufSize: Int, file: File, is: InputStream): M[Unit] =
       withFileOutputStream(file)(copyStream(new Array[Byte](bufSize))(is, _))
@@ -73,7 +68,6 @@ object io {
     /**
      * Copy the remainder of `is` into `os` using naked buffer `buf`, which will
      * be clobbered.
-     * @group Stream Operations
      */
     def copyStream(buf: Array[Byte])(is: InputStream, os: OutputStream): M[Unit] =
       copyBlock(buf)(is, os).iterateUntil(_ < 0).void
@@ -81,7 +75,6 @@ object io {
     /**
      * Perform an operation with a `FileInputStream`, which will be closed
      * afterward.
-     * @group File Operations
      */
     def withFileInputStream[A](file: File)(f: FileInputStream => M[A]): M[A] =
       blocking(new FileInputStream(file)).bracket(f)(i => blocking(i.close()))
@@ -89,14 +82,12 @@ object io {
     /**
      * Perform an operation with a `FileOutputStream`, which will be closed
      * afterward.
-     * @group File Operations
      */
     def withFileOutputStream[A](file: File)(f: FileOutputStream => M[A]): M[A] =
       blocking(new FileOutputStream(file)).bracket(f)(i => blocking(i.close()))
 
     /**
      * Flush `os`.
-     * @group Stream Operations
      */
     def flush(os: OutputStream): M[Unit] =
       interruptible(os.flush())

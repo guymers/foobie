@@ -11,14 +11,12 @@ import doobie.util.invariant.*
 
 import java.sql.ResultSet.*
 
-/** @group Types */
 enum ResultSetType(val toInt: Int) {
   case TypeForwardOnly extends ResultSetType(TYPE_FORWARD_ONLY)
   case TypeScrollInsensitive extends ResultSetType(TYPE_SCROLL_INSENSITIVE)
   case TypeScrollSensitive extends ResultSetType(TYPE_SCROLL_SENSITIVE)
 }
 
-/** @group Modules */
 object ResultSetType {
 
   def fromInt(n: Int): Option[ResultSetType] =

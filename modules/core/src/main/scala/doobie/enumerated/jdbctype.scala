@@ -11,7 +11,6 @@ import cats.kernel.instances.int.*
 import java.sql.Types.*
 import java.util.Locale
 
-/** @group Types */
 enum JdbcType(val toInt: Int) {
   case Array extends JdbcType(ARRAY)
   case BigInt extends JdbcType(BIGINT)
@@ -66,7 +65,6 @@ enum JdbcType(val toInt: Int) {
   case Unknown(override val toInt: Int) extends JdbcType(toInt)
 }
 
-/** @group Modules */
 object JdbcType {
 
   def fromInt(n: Int): JdbcType =

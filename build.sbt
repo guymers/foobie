@@ -51,12 +51,6 @@ scalacOptions ++= Seq(
 Compile / console / scalacOptions ~= filterScalacConsoleOpts
 Test / console / scalacOptions ~= filterScalacConsoleOpts
 
-Compile / doc / scalacOptions ++= Seq(
-  "-groups",
-  "-sourcepath", (LocalRootProject / baseDirectory).value.getAbsolutePath,
-  "-doc-source-url", "https://github.com/guymers/foobie/blob/v" + version.value + "€{FILE_PATH}.scala"
-)
-
 // Maven Central requires a javadoc jar, but it does not need to have any content
 Compile / packageDoc / mappings := Seq.empty
 

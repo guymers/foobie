@@ -49,14 +49,12 @@ object update {
 
     /**
      * The SQL string.
-     * @group Diagnostics
      */
     val sql: String
 
     /**
      * An optional [[Pos]] indicating the source location where this [[Update]]
      * was constructed. This is used only for diagnostic purposes.
-     * @group Diagnostics
      */
     val pos: Option[Pos]
 
@@ -67,7 +65,6 @@ object update {
     /**
      * Program to construct an analysis of this query's SQL statement and
      * asserted parameter types.
-     * @group Diagnostics
      */
     def analysis: ConnectionIO[Analysis] =
       HC.prepareUpdateAnalysis[A](sql)
@@ -75,7 +72,6 @@ object update {
     /**
      * Program to construct an analysis of this query's SQL statement and result
      * set column types.
-     * @group Diagnostics
      */
     def outputAnalysis: ConnectionIO[Analysis] =
       HC.prepareUpdateAnalysis0(sql)
@@ -85,8 +81,6 @@ object update {
      * calls `f` with the SQL representation of the query and a statement with
      * all arguments set. Returns the result of the `ConnectionIO` program
      * constructed.
-     *
-     * @group Diagnostics
      */
     def inspect[R](a: A)(f: (String, PreparedStatementIO[Unit]) => ConnectionIO[R]): ConnectionIO[R] =
       f(sql, HPS.set(a))
@@ -94,7 +88,6 @@ object update {
     /**
      * Construct a program to execute the update and yield a count of affected
      * rows, given the writable argument `a`.
-     * @group Execution
      */
     def run(a: A): ConnectionIO[Int] =
       HC.prepareStatement(sql)(HPS.set(a) *> FPS.executeUpdate)
@@ -104,7 +97,6 @@ object update {
      * Note that failed updates are not reported (see
      * https://github.com/tpolecat/doobie/issues/706). This API is likely to
      * change.
-     * @group Execution
      */
     def updateMany[F[_]: Foldable](fa: F[A]): ConnectionIO[Int] =
       HC.prepareStatement(sql)(HPS.addBatchesAndExecute(fa))
@@ -114,7 +106,6 @@ object update {
      * readable type `K`, identified by the specified columns. Note that not all
      * drivers support generated keys, and some support only a single key
      * column.
-     * @group Execution
      */
     def updateManyReturningGeneratedKeys[K](columns: String*): UpdateManyReturningGeneratedKeysPartiallyApplied[A, K] =
       new UpdateManyReturningGeneratedKeysPartiallyApplied[A, K] {
@@ -127,7 +118,6 @@ object update {
      * yielding generated keys of readable type `K`, identified by the specified
      * columns. Note that not all drivers support generated keys, and some
      * support only a single key column.
-     * @group Execution
      */
     def updateManyWithGeneratedKeys[K](columns: String*): UpdateManyWithGeneratedKeysPartiallyApplied[A, K] =
       new UpdateManyWithGeneratedKeysPartiallyApplied[A, K] {
@@ -140,7 +130,6 @@ object update {
      * readable type `K`, identified by the specified columns, given a writable
      * argument `a`. Note that not all drivers support generated keys, and some
      * support only a single key column.
-     * @group Execution
      */
     def withGeneratedKeys[K: Read](columns: String*)(a: A): Stream[ConnectionIO, K] =
       withGeneratedKeysWithChunkSize[K](columns*)(a, DefaultChunkSize)
@@ -150,7 +139,6 @@ object update {
      * readable type `K`, identified by the specified columns, given a writable
      * argument `a` and `chunkSize`. Note that not all drivers support generated
      * keys, and some support only a single key column.
-     * @group Execution
      */
     def withGeneratedKeysWithChunkSize[K: Read](columns: String*)(a: A, chunkSize: Int): Stream[ConnectionIO, K] =
       HC.updateWithGeneratedKeys[K](columns.toList)(sql, HPS.set(a), chunkSize)
@@ -160,14 +148,12 @@ object update {
      * generated keys of readable type `K`, identified by the specified columns,
      * given a writable argument `a`. Note that not all drivers support
      * generated keys, and some support only a single key column.
-     * @group Execution
      */
     def withUniqueGeneratedKeys[K: Read](columns: String*)(a: A): ConnectionIO[K] =
       HC.prepareStatementS(sql, columns.toList)(HPS.set(a) *> HPS.executeUpdateWithUniqueGeneratedKeys)
 
     /**
      * Update is a contravariant functor.
-     * @group Transformations
      */
     def contramap[C](f: C => A): Update[C] = new Update[C] {
       given write: Write[C] = u.write.contramap(f)
@@ -177,7 +163,6 @@ object update {
 
     /**
      * Apply an argument, yielding a residual [[Update0]].
-     * @group Transformations
      */
     def toUpdate0(a: A): Update0 = new Update0 {
       val sql = u.sql
@@ -201,7 +186,6 @@ object update {
      * Construct an `Update` for some writable parameter type `A` with the given
      * SQL string, and optionally a `Pos` for diagnostics. The normal mechanism
      * for construction is the `sql/fr/fr0` interpolators.
-     * @group Constructors
      */
     @SuppressWarnings(Array("org.wartremover.warts.DefaultArguments"))
     def apply[A](sql0: String, pos0: Option[Pos] = None)(using W: Write[A]): Update[A] = new Update[A] {
@@ -212,7 +196,6 @@ object update {
 
     /**
      * Update is a contravariant functor.
-     * @group Typeclass Instances
      */
     given updateContravariant: Contravariant[Update] = new Contravariant[Update] {
       override def contramap[A, B](fa: Update[A])(f: B => A) = fa.contramap(f)
@@ -224,14 +207,12 @@ object update {
 
     /**
      * The SQL string.
-     * @group Diagnostics
      */
     val sql: String
 
     /**
      * An optional [[Pos]] indicating the source location where this [[Query]]
      * was constructed. This is used only for diagnostic purposes.
-     * @group Diagnostics
      */
     val pos: Option[Pos]
 
@@ -241,14 +222,12 @@ object update {
     /**
      * Program to construct an analysis of this query's SQL statement and
      * asserted parameter types.
-     * @group Diagnostics
      */
     def analysis: ConnectionIO[Analysis]
 
     /**
      * Program to construct an analysis of this query's SQL statement and result
      * set column types.
-     * @group Diagnostics
      */
     def outputAnalysis: ConnectionIO[Analysis]
 
@@ -256,14 +235,11 @@ object update {
      * Program to construct an inspection of the query. Calls `f` with the SQL
      * representation of the query and a statement with all statement arguments
      * set. Returns the result of the `ConnectionIO` program constructed.
-     *
-     * @group Diagnostics
      */
     def inspect[R](f: (String, PreparedStatementIO[Unit]) => ConnectionIO[R]): ConnectionIO[R]
 
     /**
      * Program to execute the update and yield a count of affected rows.
-     * @group Execution
      */
     def run: ConnectionIO[Int]
 
@@ -272,7 +248,6 @@ object update {
      * readable type `K`, identified by the specified columns. Note that not all
      * drivers support generated keys, and some support only a single key
      * column.
-     * @group Execution
      */
     def withGeneratedKeys[K: Read](columns: String*): Stream[ConnectionIO, K] =
       withGeneratedKeysWithChunkSize(columns*)(DefaultChunkSize)
@@ -282,7 +257,6 @@ object update {
      * readable type `K`, identified by the specified columns, given a
      * `chunkSize`. Note that not all drivers support generated keys, and some
      * support only a single key column.
-     * @group Execution
      */
     def withGeneratedKeysWithChunkSize[K: Read](columns: String*)(chunkSize: Int): Stream[ConnectionIO, K]
 
@@ -291,7 +265,6 @@ object update {
      * generated keys of readable type `K`, identified by the specified columns.
      * Note that not all drivers support generated keys, and some support only a
      * single key column.
-     * @group Execution
      */
     def withUniqueGeneratedKeys[K: Read](columns: String*): ConnectionIO[K]
 
@@ -303,7 +276,6 @@ object update {
      * Construct an `Update0` with the given SQL string, and optionally a `Pos`
      * for diagnostics. The normal mechanism for construction is the
      * `sql/fr/fr0` interpolators.
-     * @group Constructors
      */
     def apply(sql0: String, pos0: Option[Pos]): Update0 =
       Update[Unit](sql0, pos0).toUpdate0(())

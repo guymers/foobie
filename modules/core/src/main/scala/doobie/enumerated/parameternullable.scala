@@ -11,7 +11,6 @@ import doobie.util.invariant.*
 
 import java.sql.ParameterMetaData.*
 
-/** @group Types */
 enum ParameterNullable(val toInt: Int) {
   case NoNulls extends ParameterNullable(parameterNoNulls)
   case Nullable extends ParameterNullable(parameterNullable)
@@ -21,7 +20,6 @@ enum ParameterNullable(val toInt: Int) {
     Nullability.fromParameterNullable(this)
 }
 
-/** @group Modules */
 object ParameterNullable {
 
   def fromInt(n: Int): Option[ParameterNullable] =

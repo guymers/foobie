@@ -11,7 +11,6 @@ import doobie.util.invariant.*
 
 import java.sql.ParameterMetaData.*
 
-/** @group Types */
 enum ParameterMode(val toInt: Int) {
   case ModeIn extends ParameterMode(parameterModeIn)
   case ModeOut extends ParameterMode(parameterModeOut)
@@ -19,7 +18,6 @@ enum ParameterMode(val toInt: Int) {
   case ModeUnknown extends ParameterMode(parameterModeUnknown)
 }
 
-/** @group Modules */
 object ParameterMode {
 
   def fromInt(n: Int): Option[ParameterMode] =
