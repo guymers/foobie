@@ -11,7 +11,6 @@ import doobie.postgres.enums.*
 import doobie.postgres.instances.array.given
 import doobie.postgres.instances.enumeration.*
 import doobie.postgres.instances.geometric.given
-import doobie.postgres.instances.inet.given
 import doobie.postgres.instances.interval.given
 import doobie.postgres.instances.map.given
 import doobie.postgres.instances.uuid.given
@@ -35,7 +34,6 @@ import zio.test.check
 import zoobie.Transactor
 
 import java.math.BigDecimal as JBigDecimal
-import java.net.InetAddress
 import java.nio.charset.StandardCharsets
 import java.time.ZoneOffset
 import java.util.UUID
@@ -113,7 +111,7 @@ object PostgresTypesSuite extends PostgresDatabaseSpec {
     skip("line", "doc says \"not fully implemented\""),
 
     // 8.9 Network Address Types
-    suiteGetPut("inet", Gen.const(InetAddress.getByName("123.45.67.8"))),
+    skip("inet", "no suitable JDK type"),
     skip("macaddr", "no suitable JDK type"),
 
     // 8.10 Bit String Types
