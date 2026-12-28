@@ -190,16 +190,13 @@ object Get extends GetInstances {
 
 trait GetInstances {
 
-  /** @group Instances */
   given FunctorGet: Functor[Get] = new Functor[Get] {
     override def map[A, B](fa: Get[A])(f: A => B) = fa.map(f)
   }
 
-  /** @group Instances */
   given ArrayTypeAsListGet[A](using ev: Get[Array[A]]): Get[List[A]] =
     ev.tmap(_.toList)
 
-  /** @group Instances */
   given ArrayTypeAsVectorGet[A](using ev: Get[Array[A]]): Get[Vector[A]] =
     ev.tmap(_.toVector)
 

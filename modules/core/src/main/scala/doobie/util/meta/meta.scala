@@ -48,14 +48,12 @@ object Meta {
   /** Summon the `Meta` instance if possible. */
   def apply[A](using ev: Meta[A]): ev.type = ev
 
-  /** @group Typeclass Instances */
   given MetaInvariant: Invariant[Meta] = new Invariant[Meta] {
     override def imap[A, B](fa: Meta[A])(f: A => B)(g: B => A) = fa.imap(f)(g)
   }
 
   /**
    * Module of constructors for "basic" JDBC types.
-   * @group Constructors
    */
   object Basic {
 
@@ -99,7 +97,6 @@ object Meta {
 
   /**
    * Module of constructors for "advanced" JDBC types.
-   * @group Constructors
    */
   object Advanced {
 
@@ -148,7 +145,6 @@ object Meta {
 
   }
 
-  /** @group Instances */
   given ByteMeta: Meta[Byte] =
     Basic.one[Byte](
       TinyInt,
@@ -158,7 +154,6 @@ object Meta {
       _.updateByte(_, _),
     )
 
-  /** @group Instances */
   given ShortMeta: Meta[Short] =
     Basic.one[Short](
       SmallInt,
@@ -168,7 +163,6 @@ object Meta {
       _.updateShort(_, _),
     )
 
-  /** @group Instances */
   given IntMeta: Meta[Int] =
     Basic.one[Int](
       Integer,
@@ -178,7 +172,6 @@ object Meta {
       _.updateInt(_, _),
     )
 
-  /** @group Instances */
   given LongMeta: Meta[Long] =
     Basic.one[Long](
       BigInt,
@@ -188,7 +181,6 @@ object Meta {
       _.updateLong(_, _),
     )
 
-  /** @group Instances */
   given FloatMeta: Meta[Float] =
     Basic.one[Float](
       Real,
@@ -198,7 +190,6 @@ object Meta {
       _.updateFloat(_, _),
     )
 
-  /** @group Instances */
   given DoubleMeta: Meta[Double] =
     Basic.many[Double](
       NonEmptyList.of(Double),
@@ -209,7 +200,6 @@ object Meta {
       _.updateDouble(_, _),
     )
 
-  /** @group Instances */
   given BigDecimalMeta: Meta[java.math.BigDecimal] =
     Basic.many[java.math.BigDecimal](
       NonEmptyList.of(Numeric),
@@ -220,7 +210,6 @@ object Meta {
       _.updateBigDecimal(_, _),
     )
 
-  /** @group Instances */
   given BooleanMeta: Meta[Boolean] =
     Basic.many[Boolean](
       NonEmptyList.of(Bit, JdbcBoolean),
@@ -231,7 +220,6 @@ object Meta {
       _.updateBoolean(_, _),
     )
 
-  /** @group Instances */
   given StringMeta: Meta[String] =
     Basic.many[String](
       NonEmptyList.of(VarChar, Char, LongVarChar, NChar, NVarChar, LongnVarChar),
@@ -259,7 +247,6 @@ object Meta {
       _.updateString(_, _),
     )
 
-  /** @group Instances */
   given ByteArrayMeta: Meta[Array[Byte]] =
     Basic.many[Array[Byte]](
       NonEmptyList.of(Binary, VarBinary, LongVarBinary),
@@ -270,13 +257,11 @@ object Meta {
       _.updateBytes(_, _),
     )
 
-  /** @group Instances */
   given ScalaBigDecimalMeta: Meta[BigDecimal] =
     BigDecimalMeta.imap(BigDecimal.apply)(_.bigDecimal)
 
   // SQL
 
-  /** @group Instances */
   given DateMeta: Meta[java.sql.Date] =
     Basic.one[java.sql.Date](
       Date,
@@ -286,7 +271,6 @@ object Meta {
       _.updateDate(_, _),
     )
 
-  /** @group Instances */
   given TimeMeta: Meta[java.sql.Time] =
     Basic.one[java.sql.Time](
       Time,
@@ -296,7 +280,6 @@ object Meta {
       _.updateTime(_, _),
     )
 
-  /** @group Instances */
   given TimestampMeta: Meta[java.sql.Timestamp] =
     Basic.one[java.sql.Timestamp](
       Timestamp,
@@ -308,33 +291,26 @@ object Meta {
 
   // Instances for Java time classes that follow the JDBC specification.
 
-  /** @group Instances */
   given JavaOffsetDateTimeMeta: Meta[java.time.OffsetDateTime] =
     Basic.oneObject(TimestampWithTimezone, Nil, classOf[java.time.OffsetDateTime])
 
-  /** @group Instances */
   given JavaLocalDateMeta: Meta[java.time.LocalDate] =
     Basic.oneObject(Date, Nil, classOf[java.time.LocalDate])
 
-  /** @group Instances */
   given JavaLocalTimeMeta: Meta[java.time.LocalTime] =
     Basic.oneObject(Time, Nil, classOf[java.time.LocalTime])
 
-  /** @group Instances */
   given JavaLocalDateTimeMeta: Meta[java.time.LocalDateTime] =
     Basic.oneObject(Timestamp, Nil, classOf[java.time.LocalDateTime])
 
-  /** @group Instances */
   given JavaOffsetTimeMeta: Meta[java.time.OffsetTime] =
     Basic.oneObject(TimeWithTimezone, Nil, classOf[java.time.OffsetTime])
 
   // extra instances not in the spec
 
-  /** @group Instances */
   given JavaInstantMeta: Meta[java.time.Instant] =
     JavaOffsetDateTimeMeta.imap(_.toInstant)(_.atOffset(java.time.ZoneOffset.UTC))
 
-  /** @group Instances */
   given JavaTimeZoneId: Meta[java.time.ZoneId] = {
     def parse(str: String) =
       try {

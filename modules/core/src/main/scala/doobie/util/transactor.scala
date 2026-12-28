@@ -29,7 +29,6 @@ import scala.concurrent.ExecutionContext
 
 object transactor {
 
-  /** @group Type Aliases */
   type Interpreter[M[_]] = ConnectionOp ~> ([X] =>> Kleisli[M, Connection, X])
 
   /**
@@ -44,7 +43,6 @@ object transactor {
    *   a program to run on failure (catch)
    * @param always
    *   a program to run in all cases (finally)
-   * @group Data Types
    */
   case class Strategy(
     before: ConnectionIO[Unit],
@@ -65,29 +63,23 @@ object transactor {
 
   object Strategy {
 
-    /** @group Lenses */
     val before: Strategy @> ConnectionIO[Unit] = Lens(_.before, (a, b) => a.copy(before = b))
 
-    /** @group Lenses */
     val after: Strategy @> ConnectionIO[Unit] = Lens(_.after, (a, b) => a.copy(after = b))
 
-    /** @group Lenses */
     val oops: Strategy @> ConnectionIO[Unit] = Lens(_.oops, (a, b) => a.copy(oops = b))
 
-    /** @group Lenses */
     val always: Strategy @> ConnectionIO[Unit] = Lens(_.always, (a, b) => a.copy(always = b))
 
     /**
      * A default `Strategy` with the following properties:
      *   - Auto-commit will be set to `false`;
      *   - the transaction will `commit` on success and `rollback` on failure;
-     * @group Constructors
      */
     val default = Strategy(setAutoCommit(false), commit, rollback, unit)
 
     /**
      * A no-op `Strategy`. All actions simply return `()`.
-     * @group Constructors
      */
     val void = Strategy(unit, unit, unit, unit)
 
@@ -101,7 +93,6 @@ object transactor {
    * machinery and yield an effectful stream or program in `M`.
    * @tparam M
    *   a target effect type; typically `IO`
-   * @group Data Types
    */
   sealed abstract class Transactor[M[_]] { self =>
 
@@ -129,7 +120,6 @@ object transactor {
      * be the basis for constructing a configuration language for a specific
      * kernel type `A`, whose operations can be added to compatible
      * `Transactor`s via extension methods.
-     * @group Configuration
      */
     def configure[B](f: A => M[B]): M[B] =
       f(kernel)
@@ -139,7 +129,6 @@ object transactor {
      * provided `Strategy` and instead directly binds the `Connection` provided
      * by `connect`. This can be useful in cases where transactional handling is
      * unsupported or undesired.
-     * @group Natural Transformations
      */
     def rawExec(using MonadCancelThrow[M]): ([X] =>> Kleisli[M, Connection, X]) ~> M =
       new (([X] =>> Kleisli[M, Connection, X]) ~> M) {
@@ -150,7 +139,6 @@ object transactor {
      * Natural transformation that provides a connection and binds through a
      * `Kleisli` program using the given `Strategy`, yielding an independent
      * program in `M`.
-     * @group Natural Transformations
      */
     def exec(using MonadCancelThrow[M]): ([X] =>> Kleisli[M, Connection, X]) ~> M =
       new (([X] =>> Kleisli[M, Connection, X]) ~> M) {
@@ -167,7 +155,6 @@ object transactor {
      * provided `Strategy` and instead directly binds the `Connection` provided
      * by `connect`. This can be useful in cases where transactional handling is
      * unsupported or undesired.
-     * @group Natural Transformations
      */
     def rawTrans(using MonadCancelThrow[M]): ConnectionIO ~> M =
       new (ConnectionIO ~> M) {
@@ -182,7 +169,6 @@ object transactor {
      * `ConnectionIO` program interpreted via the given interpreter, using the
      * given `Strategy`, yielding an independent program in `M`. This is the
      * most common way to run a doobie program.
-     * @group Natural Transformations
      */
     def trans(using MonadCancelThrow[M]): ConnectionIO ~> M =
       new (ConnectionIO ~> M) {
@@ -290,35 +276,26 @@ object transactor {
 
     type Aux[M[_], A0] = Transactor[M] { type A = A0 }
 
-    /** @group Lenses */
     def kernel[M[_], A]: Lens[Transactor.Aux[M, A], A] = Lens(_.kernel, (a, b) => a.copy(kernel0 = b))
 
-    /** @group Lenses */
     def connect[M[_], A]: Lens[Transactor.Aux[M, A], (A => Resource[M, Connection])] =
       Lens(_.connect, (a, b) => a.copy(connect0 = b))
 
-    /** @group Lenses */
     def interpret[M[_]]: Lens[Transactor[M], Interpreter[M]] = Lens(_.interpret, (a, b) => a.copy(interpret0 = b))
 
-    /** @group Lenses */
     def strategy[M[_]]: Lens[Transactor[M], Strategy] = Lens(_.strategy, (a, b) => a.copy(strategy0 = b))
 
-    /** @group Lenses */
     def before[M[_]]: Lens[Transactor[M], ConnectionIO[Unit]] = strategy[M] >=> Strategy.before
 
-    /** @group Lenses */
     def after[M[_]]: Lens[Transactor[M], ConnectionIO[Unit]] = strategy[M] >=> Strategy.after
 
-    /** @group Lenses */
     def oops[M[_]]: Lens[Transactor[M], ConnectionIO[Unit]] = strategy[M] >=> Strategy.oops
 
-    /** @group Lenses */
     def always[M[_]]: Lens[Transactor[M], ConnectionIO[Unit]] = strategy[M] >=> Strategy.always
 
     /**
      * Construct a constructor of `Transactor[M, D]` for some `D <: DataSource`
      * by partial application of `M`, which cannot be inferred in general.
-     * @group Constructors
      */
     object fromDataSource {
       def apply[M[_]] = new FromDataSourceUnapplied[M]
@@ -326,7 +303,6 @@ object transactor {
       /**
        * Constructor of `Transactor[M, D]` fixed for `M`; see the `apply` method
        * for details.
-       * @group Constructors (Partially Applied)
        */
       class FromDataSourceUnapplied[M[_]] {
         def apply[A <: DataSource](
@@ -347,7 +323,6 @@ object transactor {
      * Construct a [[Transactor]] that wraps an existing
      * [[java.sql.Connection]]. Closing the connection is the responsibility of
      * the caller.
-     * @group Constructors
      */
     def fromConnection[M[_]]: FromConnectionUnapplied[M] = new FromConnectionUnapplied[M]
 
@@ -370,7 +345,6 @@ object transactor {
      * daemon thread pool by default, so you are also at risk of exhausting
      * system threads. TL;DR this is fine for console apps but don't use it for
      * a web application.
-     * @group Constructors
      */
     def fromDriverManager[M[_]] = new FromDriverManagerUnapplied[M]
 

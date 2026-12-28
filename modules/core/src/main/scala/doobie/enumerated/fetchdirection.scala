@@ -11,14 +11,12 @@ import doobie.util.invariant.*
 
 import java.sql.ResultSet.*
 
-/** @group Types */
 enum FetchDirection(val toInt: Int) {
   case Forward extends FetchDirection(FETCH_FORWARD)
   case Reverse extends FetchDirection(FETCH_REVERSE)
   case Unknown extends FetchDirection(FETCH_UNKNOWN)
 }
 
-/** @group Modules */
 object FetchDirection {
 
   def fromInt(n: Int): Option[FetchDirection] =

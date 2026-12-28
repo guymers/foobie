@@ -48,7 +48,6 @@ import scala.jdk.CollectionConverters.*
 
 /**
  * Module of high-level constructors for `ConnectionIO` actions.
- * @group Modules
  */
 object connection {
 
@@ -135,7 +134,6 @@ object connection {
     }
   }
 
-  /** @group Lifting */
   def delay[A](a: => A): ConnectionIO[A] =
     FC.delay(a)
 
@@ -168,7 +166,6 @@ object connection {
   /**
    * Construct a prepared statement from the given `sql`, configure it with the
    * given `PreparedStatementIO` action, and return results via a `Stream`.
-   * @group Prepared Statements
    */
   def stream[A: Read](sql: String, prep: PreparedStatementIO[Unit], chunkSize: Int): Stream[ConnectionIO, A] =
     liftStream(chunkSize, FC.prepareStatement(sql), prep, FPS.executeQuery)
@@ -179,7 +176,6 @@ object connection {
    * The iterator must be consumed while the connection that created it remains
    * open. Rows are read lazily from the result set in groups of `chunkSize`.
    * Call `close()` if consumption stops before exhaustion.
-   * @group Prepared Statements
    */
   def iterator[F[_], A: Read](sql: String, prep: PreparedStatementIO[Unit], chunkSize: Int)(using
     Factory[A, F[A]],
@@ -207,7 +203,6 @@ object connection {
    * readable destination type `A`) and sql source, configure it with the given
    * `PreparedStatementIO` action, and return the generated key results via a
    * `Stream`.
-   * @group Prepared Statements
    */
   def updateWithGeneratedKeys[A: Read](cols: List[String])(
     sql: String,
@@ -216,7 +211,6 @@ object connection {
   ): Stream[ConnectionIO, A] =
     liftStream(chunkSize, FC.prepareStatement(sql, cols.toArray), prep, FPS.executeUpdate *> FPS.getGeneratedKeys)
 
-  /** @group Prepared Statements */
   def updateManyWithGeneratedKeys[F[_]: Foldable, A: Write, B: Read](cols: List[String])(
     sql: String,
     prep: PreparedStatementIO[Unit],
@@ -245,7 +239,6 @@ object connection {
     }
   }
 
-  /** @group Transaction Control */
   val commit: ConnectionIO[Unit] =
     FC.commit
 
@@ -278,15 +271,12 @@ object connection {
     Analysis(driver, keywords, sql, p, c)
   }
 
-  /** @group Statements */
   def createStatement[A](k: StatementIO[A]): ConnectionIO[A] =
     FC.createStatement.bracket(s => FC.embed(s, k))(s => FC.embed(s, FS.close))
 
-  /** @group Statements */
   def createStatement[A](rst: ResultSetType, rsc: ResultSetConcurrency)(k: StatementIO[A]): ConnectionIO[A] =
     FC.createStatement(rst.toInt, rsc.toInt).bracket(s => FC.embed(s, k))(s => FC.embed(s, FS.close))
 
-  /** @group Statements */
   def createStatement[A](
     rst: ResultSetType,
     rsc: ResultSetConcurrency,
@@ -294,35 +284,27 @@ object connection {
   )(k: StatementIO[A]): ConnectionIO[A] =
     FC.createStatement(rst.toInt, rsc.toInt, rsh.toInt).bracket(s => FC.embed(s, k))(s => FC.embed(s, FS.close))
 
-  /** @group Connection Properties */
   val getCatalog: ConnectionIO[String] =
     FC.getCatalog
 
-  /** @group Connection Properties */
   def getClientInfo(key: String): ConnectionIO[Option[String]] =
     FC.getClientInfo(key).map(Option(_))
 
-  /** @group Connection Properties */
   val getClientInfo: ConnectionIO[Map[String, String]] =
     FC.getClientInfo.map(_.asScala.toMap)
 
-  /** @group Connection Properties */
   val getHoldability: ConnectionIO[Holdability] =
     FC.getHoldability.flatMap(Holdability.fromIntF[ConnectionIO])
 
-  /** @group Connection Properties */
   def getMetaData[A](k: DatabaseMetaDataIO[A]): ConnectionIO[A] =
     FC.getMetaData.flatMap(s => FC.embed(s, k))
 
-  /** @group Transaction Control */
   val getTransactionIsolation: ConnectionIO[TransactionIsolation] =
     FC.getTransactionIsolation.flatMap(TransactionIsolation.fromIntF[ConnectionIO])
 
-  /** @group Connection Properties */
   val isReadOnly: ConnectionIO[Boolean] =
     FC.isReadOnly
 
-  /** @group Callable Statements */
   def prepareCall[A](
     sql: String,
     rst: ResultSetType,
@@ -330,11 +312,9 @@ object connection {
   )(k: CallableStatementIO[A]): ConnectionIO[A] =
     FC.prepareCall(sql, rst.toInt, rsc.toInt).bracket(s => FC.embed(s, k))(s => FC.embed(s, FCS.close))
 
-  /** @group Callable Statements */
   def prepareCall[A](sql: String)(k: CallableStatementIO[A]): ConnectionIO[A] =
     FC.prepareCall(sql).bracket(s => FC.embed(s, k))(s => FC.embed(s, FCS.close))
 
-  /** @group Callable Statements */
   def prepareCall[A](
     sql: String,
     rst: ResultSetType,
@@ -343,7 +323,6 @@ object connection {
   )(k: CallableStatementIO[A]): ConnectionIO[A] =
     FC.prepareCall(sql, rst.toInt, rsc.toInt, rsh.toInt).bracket(s => FC.embed(s, k))(s => FC.embed(s, FCS.close))
 
-  /** @group Prepared Statements */
   def prepareStatement[A](
     sql: String,
     rst: ResultSetType,
@@ -351,11 +330,9 @@ object connection {
   )(k: PreparedStatementIO[A]): ConnectionIO[A] =
     FC.prepareStatement(sql, rst.toInt, rsc.toInt).bracket(s => FC.embed(s, k))(s => FC.embed(s, FPS.close))
 
-  /** @group Prepared Statements */
   def prepareStatement[A](sql: String)(k: PreparedStatementIO[A]): ConnectionIO[A] =
     FC.prepareStatement(sql).bracket(s => FC.embed(s, k))(s => FC.embed(s, FPS.close))
 
-  /** @group Prepared Statements */
   def prepareStatement[A](
     sql: String,
     rst: ResultSetType,
@@ -364,49 +341,38 @@ object connection {
   )(k: PreparedStatementIO[A]): ConnectionIO[A] =
     FC.prepareStatement(sql, rst.toInt, rsc.toInt, rsh.toInt).bracket(s => FC.embed(s, k))(s => FC.embed(s, FPS.close))
 
-  /** @group Prepared Statements */
   def prepareStatement[A](sql: String, agk: AutoGeneratedKeys)(k: PreparedStatementIO[A]): ConnectionIO[A] =
     FC.prepareStatement(sql, agk.toInt).bracket(s => FC.embed(s, k))(s => FC.embed(s, FPS.close))
 
-  /** @group Prepared Statements */
   def prepareStatementI[A](sql: String, columnIndexes: List[Int])(k: PreparedStatementIO[A]): ConnectionIO[A] =
     FC.prepareStatement(sql, columnIndexes.toArray).bracket(s => FC.embed(s, k))(s => FC.embed(s, FPS.close))
 
-  /** @group Prepared Statements */
   def prepareStatementS[A](sql: String, columnNames: List[String])(k: PreparedStatementIO[A]): ConnectionIO[A] =
     FC.prepareStatement(sql, columnNames.toArray).bracket(s => FC.embed(s, k))(s => FC.embed(s, FPS.close))
 
-  /** @group Transaction Control */
   def releaseSavepoint(sp: Savepoint): ConnectionIO[Unit] =
     FC.releaseSavepoint(sp)
 
-  /** @group Transaction Control */
   def rollback(sp: Savepoint): ConnectionIO[Unit] =
     FC.rollback(sp)
 
-  /** @group Transaction Control */
   val rollback: ConnectionIO[Unit] =
     FC.rollback
 
-  /** @group Connection Properties */
   def setReadOnly(readOnly: Boolean): ConnectionIO[Unit] =
     FC.setReadOnly(readOnly)
 
-  /** @group Transaction Control */
   val setSavepoint: ConnectionIO[Savepoint] =
     FC.setSavepoint
 
-  /** @group Transaction Control */
   def setSavepoint(name: String): ConnectionIO[Savepoint] =
     FC.setSavepoint(name)
 
-  /** @group Transaction Control */
   def setTransactionIsolation(ti: TransactionIsolation): ConnectionIO[Unit] =
     FC.setTransactionIsolation(ti.toInt)
 
   // /**
   //  * Compute a map from native type to closest-matching JDBC type.
-  //  * @group MetaData
   //  */
   // val nativeTypeMap: ConnectionIO[Map[String, JdbcType]] = {
   //   getMetaData(FDMD.getTypeInfo.flatMap(FDMD.embed(_, HRS.list[(String, JdbcType)].map(_.toMap))))

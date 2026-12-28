@@ -12,7 +12,6 @@ import doobie.util.invariant.*
 
 import java.sql.Connection.*
 
-/** @group Types */
 enum TransactionIsolation(val toInt: Int) {
   case TransactionNone extends TransactionIsolation(TRANSACTION_NONE)
   case TransactionReadUncommitted extends TransactionIsolation(TRANSACTION_READ_UNCOMMITTED)
@@ -21,7 +20,6 @@ enum TransactionIsolation(val toInt: Int) {
   case TransactionSerializable extends TransactionIsolation(TRANSACTION_SERIALIZABLE)
 }
 
-/** @group Modules */
 object TransactionIsolation {
 
   def fromInt(n: Int): Option[TransactionIsolation] =

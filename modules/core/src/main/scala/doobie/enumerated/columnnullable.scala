@@ -10,7 +10,6 @@ import doobie.util.invariant.*
 
 import java.sql.ResultSetMetaData.*
 
-/** @group Types */
 enum ColumnNullable(val toInt: Int) {
   case NoNulls extends ColumnNullable(columnNoNulls)
   case Nullable extends ColumnNullable(columnNullable)
@@ -20,7 +19,6 @@ enum ColumnNullable(val toInt: Int) {
     Nullability.fromColumnNullable(this)
 }
 
-/** @group Modules */
 object ColumnNullable {
 
   def fromInt(n: Int): Option[ColumnNullable] =

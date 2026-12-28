@@ -11,13 +11,11 @@ import doobie.util.invariant.*
 
 import java.sql.ResultSet.*
 
-/** @group Types */
 enum ResultSetConcurrency(val toInt: Int) {
   case ConcurReadOnly extends ResultSetConcurrency(CONCUR_READ_ONLY)
   case ConcurUpdatable extends ResultSetConcurrency(CONCUR_UPDATABLE)
 }
 
-/** @group Modules */
 object ResultSetConcurrency {
 
   def fromInt(n: Int): Option[ResultSetConcurrency] =

@@ -41,14 +41,12 @@ object query {
 
     /**
      * The SQL string.
-     * @group Diagnostics
      */
     def sql: String
 
     /**
      * An optional [[Pos]] indicating the source location where this [[Query]]
      * was constructed. This is used only for diagnostic purposes.
-     * @group Diagnostics
      */
     def pos: Option[Pos]
 
@@ -59,7 +57,6 @@ object query {
     /**
      * Program to construct an analysis of this query's SQL statement and
      * asserted parameter and column types.
-     * @group Diagnostics
      */
     def analysis: ConnectionIO[Analysis] =
       HC.prepareQueryAnalysis[A, B](sql)
@@ -67,7 +64,6 @@ object query {
     /**
      * Program to construct an analysis of this query's SQL statement and result
      * set column types.
-     * @group Diagnostics
      */
     def outputAnalysis: ConnectionIO[Analysis] =
       HC.prepareQueryAnalysis0[B](sql)
@@ -77,8 +73,6 @@ object query {
      * calls `f` with the SQL representation of the query and a statement with
      * all arguments set. Returns the result of the `ConnectionIO` program
      * constructed.
-     *
-     * @group Diagnostics
      */
     def inspect[R](a: A)(f: (String, PreparedStatementIO[Unit]) => ConnectionIO[R]): ConnectionIO[R] =
       f(sql, HPS.set(a))
@@ -86,7 +80,6 @@ object query {
     /**
      * Apply the argument `a` to construct a `Stream` with the given chunking
      * factor, with effect type [[ConnectionIO]] yielding elements of type `B`.
-     * @group Results
      */
     def streamWithChunkSize(a: A, chunkSize: Int): Stream[ConnectionIO, B] =
       HC.stream[B](sql, HPS.set(a), chunkSize)
@@ -94,7 +87,6 @@ object query {
     /**
      * Apply the argument `a` to construct a `Stream` with `DefaultChunkSize`,
      * with effect type [[ConnectionIO]] yielding elements of type `B`.
-     * @group Results
      */
     def stream(a: A): Stream[ConnectionIO, B] =
       streamWithChunkSize(a, DefaultChunkSize)
@@ -104,7 +96,6 @@ object query {
      * yielding an `Iterator[F[B]]` whose elements contain up to `chunkSize`
      * rows. The iterator must be consumed while the connection that created it
      * remains open. Call `close()` if consumption stops before exhaustion.
-     * @group Results
      */
     def iteratorWithChunkSize[F[_]](a: A, chunkSize: Int)(using
       Factory[B, F[B]],
@@ -117,7 +108,6 @@ object query {
      * `DefaultChunkSize` rows. The iterator must be consumed while the
      * connection that created it remains open. Call `close()` if consumption
      * stops before exhaustion.
-     * @group Results
      */
     def iterator[F[_]](a: A)(using Factory[B, F[B]]): ConnectionIO[Iterator[F[B]] & AutoCloseable] =
       iteratorWithChunkSize[F](a, DefaultChunkSize)
@@ -125,7 +115,6 @@ object query {
     /**
      * Apply the argument `a` to construct a program in [[ConnectionIO]]
      * yielding an `F[B]`. This is the fastest way to accumulate a collection.
-     * @group Results
      */
     def to[F[_]](a: A)(using Factory[B, F[B]]): ConnectionIO[F[B]] =
       withPrepareStatement(a, HRS.build[F, B])
@@ -135,7 +124,6 @@ object query {
      * yielding an `Map[(K, V)]` accumulated via the provided `CanBuildFrom`.
      * This is the fastest way to accumulate a collection. this function can
      * call only when B is (K, V).
-     * @group Results
      */
     def toMap[K, V](a: A)(using ev: B =:= (K, V), f: Factory[(K, V), Map[K, V]]): ConnectionIO[Map[K, V]] =
       withPrepareStatement(a, HRS.buildPair[Map, K, V](using f, read.map(ev)))
@@ -144,7 +132,6 @@ object query {
      * Apply the argument `a` to construct a program in [[ConnectionIO]]
      * yielding an `F[B]` accumulated via `MonadPlus` append. This method is
      * more general but less efficient than `to`.
-     * @group Results
      */
     def accumulate[F[_]: Alternative](a: A): ConnectionIO[F[B]] =
       withPrepareStatement(a, HRS.accumulate[F, B])
@@ -153,7 +140,6 @@ object query {
      * Apply the argument `a` to construct a program in [[ConnectionIO]]
      * yielding a unique `B` and raising an exception if the resultset does not
      * have exactly one row. See also `option`.
-     * @group Results
      */
     def unique(a: A): ConnectionIO[B] =
       withPrepareStatement(a, HRS.getUnique[B])
@@ -162,7 +148,6 @@ object query {
      * Apply the argument `a` to construct a program in [[ConnectionIO]]
      * yielding an optional `B` and raising an exception if the resultset has
      * more than one row. See also `unique`.
-     * @group Results
      */
     def option(a: A): ConnectionIO[Option[B]] =
       withPrepareStatement(a, HRS.getOption[B])
@@ -171,7 +156,6 @@ object query {
      * Apply the argument `a` to construct a program in [[ConnectionIO]]
      * yielding an `NonEmptyList[B]` and raising an exception if the resultset
      * does not have at least one row. See also `unique`.
-     * @group Results
      */
     def nel(a: A): ConnectionIO[NonEmptyList[B]] =
       withPrepareStatement(a, HRS.nel[B])
@@ -179,7 +163,6 @@ object query {
     private def withPrepareStatement[T](a: A, k: ResultSetIO[T]): ConnectionIO[T] =
       HC.prepareStatement(sql)(HPS.set(a) *> HPS.executeQuery(k))
 
-    /** @group Transformations */
     def map[C](f: B => C): Query[A, C] =
       new Query[A, C] {
         given write: Write[A] = outer.write
@@ -188,7 +171,6 @@ object query {
         def pos = outer.pos
       }
 
-    /** @group Transformations */
     def contramap[C](f: C => A): Query[C, B] =
       new Query[C, B] {
         given write: Write[C] = outer.write.contramap(f)
@@ -199,7 +181,6 @@ object query {
 
     /**
      * Apply an argument, yielding a residual [[Query0]].
-     * @group Transformations
      */
     @SuppressWarnings(Array("org.wartremover.warts.Recursion"))
     def toQuery0(a: A): Query0[B] =
@@ -230,7 +211,6 @@ object query {
      * diagnostic purposes, and type arguments for writable input and readable
      * output types. Note that the most common way to construct a `Query` is via
      * the `sql` interpolator.
-     * @group Constructors
      */
     @SuppressWarnings(Array("org.wartremover.warts.DefaultArguments"))
     def apply[A, B](sql0: String, pos0: Option[Pos] = None)(using
@@ -243,17 +223,14 @@ object query {
       val pos = pos0
     }
 
-    /** @group Typeclass Instances */
     given queryProfunctor: Profunctor[Query] = new Profunctor[Query] {
       override def dimap[A, B, C, D](fab: Query[A, B])(f: C => A)(g: B => D) = fab.contramap(f).map(g)
     }
 
-    /** @group Typeclass Instances */
     given queryCovariant[A]: Functor[[B] =>> Query[A, B]] = new Functor[[B] =>> Query[A, B]] {
       override def map[B, C](fa: Query[A, B])(f: B => C) = fa.map(f)
     }
 
-    /** @group Typeclass Instances */
     given queryContravariant[B]: Contravariant[[A] =>> Query[A, B]] = new Contravariant[[A] =>> Query[A, B]] {
       override def contramap[A, C](fa: Query[A, B])(f: C => A) = fa.contramap(f)
     }
@@ -269,21 +246,18 @@ object query {
 
     /**
      * The SQL string.
-     * @group Diagnostics
      */
     def sql: String
 
     /**
      * An optional `Pos` indicating the source location where this `Query` was
      * constructed. This is used only for diagnostic purposes.
-     * @group Diagnostics
      */
     def pos: Option[Pos]
 
     /**
      * Program to construct an analysis of this query's SQL statement and
      * asserted parameter and column types.
-     * @group Diagnostics
      */
     def analysis: ConnectionIO[Analysis]
 
@@ -294,22 +268,18 @@ object query {
      * Program to construct an inspection of the query. Calls `f` with the SQL
      * representation of the query and a statement with all statement arguments
      * set. Returns the result of the `ConnectionIO` program constructed.
-     *
-     * @group Diagnostics
      */
     def inspect[R](f: (String, PreparedStatementIO[Unit]) => ConnectionIO[R]): ConnectionIO[R]
 
     /**
      * Program to construct an analysis of this query's SQL statement and result
      * set column types.
-     * @group Diagnostics
      */
     def outputAnalysis: ConnectionIO[Analysis]
 
     /**
      * `Stream` with default chunk factor, with effect type [[ConnectionIO]]
      * yielding elements of type `B`.
-     * @group Results
      */
     def stream: Stream[ConnectionIO, B] =
       streamWithChunkSize(DefaultChunkSize)
@@ -317,7 +287,6 @@ object query {
     /**
      * `Stream` with given chunk factor, with effect type [[ConnectionIO]]
      * yielding elements of type `B`.
-     * @group Results
      */
     def streamWithChunkSize(n: Int): Stream[ConnectionIO, B]
 
@@ -326,7 +295,6 @@ object query {
      * contain up to `DefaultChunkSize` rows. The iterator must be consumed
      * while the connection that created it remains open. Call `close()` if
      * consumption stops before exhaustion.
-     * @group Results
      */
     def iterator[F[_]](using Factory[B, F[B]]): ConnectionIO[Iterator[F[B]] & AutoCloseable] =
       iteratorWithChunkSize[F](DefaultChunkSize)
@@ -336,7 +304,6 @@ object query {
      * contain up to `chunkSize` rows. The iterator must be consumed while the
      * connection that created it remains open. Call `close()` if consumption
      * stops before exhaustion.
-     * @group Results
      */
     def iteratorWithChunkSize[F[_]](chunkSize: Int)(using
       Factory[B, F[B]],
@@ -346,7 +313,6 @@ object query {
      * Program in [[ConnectionIO]] yielding an `F[B]` accumulated via the
      * provided `CanBuildFrom`. This is the fastest way to accumulate a
      * collection.
-     * @group Results
      */
     def to[F[_]](using Factory[B, F[B]]): ConnectionIO[F[B]]
 
@@ -355,7 +321,6 @@ object query {
      * yielding an `Map[(K, V)]` accumulated via the provided `CanBuildFrom`.
      * This is the fastest way to accumulate a collection. this function can
      * call only when B is (K, V).
-     * @group Results
      */
     def toMap[K, V](using B =:= (K, V), Factory[(K, V), Map[K, V]]): ConnectionIO[Map[K, V]]
 
@@ -363,7 +328,6 @@ object query {
      * Program in [[ConnectionIO]] yielding an `F[B]` accumulated via
      * `MonadPlus` append. This method is more general but less efficient than
      * `to`.
-     * @group Results
      */
     def accumulate[F[_]: Alternative]: ConnectionIO[F[B]]
 
@@ -371,14 +335,12 @@ object query {
      * Program in [[ConnectionIO]] yielding a unique `B` and raising an
      * exception if the resultset does not have exactly one row. See also
      * `option`.
-     * @group Results
      */
     def unique: ConnectionIO[B]
 
     /**
      * Program in [[ConnectionIO]] yielding an optional `B` and raising an
      * exception if the resultset has more than one row. See also `unique`.
-     * @group Results
      */
     def option: ConnectionIO[Option[B]]
 
@@ -386,11 +348,9 @@ object query {
      * Program in [[ConnectionIO]] yielding a `NonEmptyList[B]` and raising an
      * exception if the resultset does not have at least one row. See also
      * `unique`.
-     * @group Results
      */
     def nel: ConnectionIO[NonEmptyList[B]]
 
-    /** @group Transformations */
     def map[C](f: B => C): Query0[C]
 
   }
@@ -401,13 +361,11 @@ object query {
      * Construct a `Query` with the given SQL string, an optional `Pos` for
      * diagnostic purposes, with no parameters. Note that the most common way to
      * construct a `Query` is via the `sql`interpolator.
-     * @group Constructors
      */
     @SuppressWarnings(Array("org.wartremover.warts.DefaultArguments"))
     def apply[A: Read](sql: String, pos: Option[Pos] = None): Query0[A] =
       Query[Unit, A](sql, pos).toQuery0(())
 
-    /** @group Typeclass Instances */
     given queryFunctor: Functor[Query0] = new Functor[Query0] {
       override def map[A, B](fa: Query0[A])(f: A => B) = fa.map(f)
     }

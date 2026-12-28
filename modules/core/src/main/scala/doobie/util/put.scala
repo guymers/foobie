@@ -177,16 +177,13 @@ object Put extends PutInstances {
 
 trait PutInstances {
 
-  /** @group Instances */
   given ContravariantPut: Contravariant[Put] = new Contravariant[Put] {
     override def contramap[A, B](fa: Put[A])(f: B => A) = fa.contramap(f)
   }
 
-  /** @group Instances */
   given ArrayTypeAsListPut[A: ClassTag](using ev: Put[Array[A]]): Put[List[A]] =
     ev.tcontramap(_.toArray)
 
-  /** @group Instances */
   given ArrayTypeAsVectorPut[A: ClassTag](using ev: Put[Array[A]]): Put[Vector[A]] =
     ev.tcontramap(_.toArray)
 
