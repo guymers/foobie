@@ -212,6 +212,7 @@ lazy val postgis = module("postgis")
   .settings(
     libraryDependencies ++= Seq(
       "net.postgis" % "postgis-jdbc" % postgisVersion,
+      "org.postgresql" % "postgresql" % postgresVersion,
     ),
   )
   .dependsOn(core, postgres % "test->test")
