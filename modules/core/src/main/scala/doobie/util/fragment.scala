@@ -7,10 +7,13 @@ package doobie.util
 import cats.Monoid
 import cats.data.Chain
 import cats.syntax.apply.*
+import doobie.FPS
+import doobie.FRS
 import doobie.HC
 import doobie.enumerated.Nullability.*
 import doobie.free.connection.ConnectionIO
 import doobie.free.preparedstatement.PreparedStatementIO
+import doobie.free.resultset.ResultSetIO
 import doobie.util.pos.Pos
 import doobie.util.query.Query
 import doobie.util.query.Query0
@@ -64,10 +67,16 @@ object fragment {
       import Elem.*
 
       new Write[elems.type] {
-        override val puts = elems.map {
+        override lazy val puts = elems.map {
           case Arg(_, p) => (p, NoNulls)
           case Opt(_, p) => (p, Nullable)
         }.toList.to(ArraySeq)
+
+        override def set(es: elems.type): PreparedStatementIO[Unit] =
+          if (es.isEmpty) FPS.unit else super.set(es)
+
+        override def update(es: elems.type): ResultSetIO[Unit] =
+          if (es.isEmpty) FRS.unit else super.update(es)
 
         override def values(es: elems.type) = es.map {
           case Arg(a, _) => a
@@ -199,6 +208,44 @@ object fragment {
     @SuppressWarnings(Array("org.wartremover.warts.DefaultArguments"))
     def apply(sql: String, elems: List[Elem], pos: Option[Pos] = None): Fragment =
       new Fragment(sql, Chain.fromSeq(elems), pos)
+
+    private[doobie] def fromParts(sqlParts: Chain[String], elems: Chain[Elem], pos: Option[Pos]): Fragment =
+      new Fragment(sqlParts, elems, pos)
+
+    @SuppressWarnings(Array("org.wartremover.warts.Var", "org.wartremover.warts.While"))
+    private[doobie] def fromInterpolator(
+      parts: Seq[String],
+      args: Seq[Fragment],
+      trailingSpace: Boolean,
+      pos: Pos,
+    ): Fragment = {
+      val partsIt = parts.iterator
+      val argsIt = args.iterator
+      var sqlParts = Chain.empty[String]
+      var elems = Chain.empty[Elem]
+      var fragPos: Option[Pos] = None
+
+      while (partsIt.hasNext || argsIt.hasNext) {
+        if (partsIt.hasNext) {
+          val part = partsIt.next()
+          if (part.nonEmpty) sqlParts = sqlParts :+ part
+          if (fragPos.isEmpty) fragPos = Some(pos)
+        }
+        if (argsIt.hasNext) {
+          val f = argsIt.next()
+          sqlParts = sqlParts ++ f.sqlParts
+          elems = elems ++ f.elems
+          if (fragPos.isEmpty) fragPos = f.pos
+        } else if (trailingSpace) {
+          sqlParts = sqlParts :+ " "
+        }
+      }
+
+      new Fragment(sqlParts, elems, fragPos)
+    }
+
+    private[doobie] def one(sql: String, elem: Elem): Fragment =
+      new Fragment(sql, Chain.one(elem), None)
 
     /**
      * Construct a statement fragment with no interpolated values and no

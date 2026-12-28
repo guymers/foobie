@@ -4,7 +4,6 @@
 
 package doobie.syntax
 
-import cats.syntax.foldable.*
 import doobie.syntax.SqlInterpolator.SingleFragment
 import doobie.util.Write
 import doobie.util.fragment.Fragment
@@ -27,6 +26,13 @@ object SqlInterpolator {
     @SuppressWarnings(Array("org.wartremover.warts.ImplicitConversion"))
     implicit def fromWrite[A](a: A)(using write: Write[A]): SingleFragment = write.toFragment(a)
   }
+
+  private[syntax] def mkFragment(
+    parts: Seq[String],
+    args: Seq[SingleFragment],
+    token: Boolean,
+  )(using pos: Pos): Fragment =
+    Fragment.fromInterpolator(parts, args, token, pos)
 }
 
 /**
@@ -36,15 +42,6 @@ object SqlInterpolator {
  */
 trait ToSqlInterpolator {
   extension (sc: StringContext) {
-    private def mkFragment(parts: List[SingleFragment], token: Boolean)(using pos: Pos): Fragment = {
-      val last = if (token) Fragment(" ", Nil, None) else Fragment.empty
-
-      sc.parts.toList
-        .map(sql => SingleFragment(Fragment(sql, Nil, Some(pos))))
-        .zipAll(parts, SingleFragment.empty, SingleFragment(last))
-        .flatMap { case (a, b) => List(a.fr, b.fr) }
-        .combineAll
-    }
 
     /**
      * Interpolator for a statement fragment that can contain interpolated
@@ -53,17 +50,20 @@ trait ToSqlInterpolator {
      * easier to concatenate fragments because you don't need to think about
      * intervening whitespace. If you do not want this behavior, use `fr0`.
      */
-    def fr(a: SingleFragment*)(using Pos): Fragment = mkFragment(a.toList, token = true)
+    def fr(a: SingleFragment*)(using Pos): Fragment =
+      SqlInterpolator.mkFragment(sc.parts, a, token = true)
 
     /** Alternative name for the `fr0` interpolator. */
-    def sql(a: SingleFragment*)(using Pos): Fragment = mkFragment(a.toList, token = false)
+    def sql(a: SingleFragment*)(using Pos): Fragment =
+      SqlInterpolator.mkFragment(sc.parts, a, token = false)
 
     /**
      * Interpolator for a statement fragment that can contain interpolated
      * values. Unlike `fr` no attempt is made to be helpful with respect to
      * whitespace.
      */
-    def fr0(a: SingleFragment*)(using Pos): Fragment = mkFragment(a.toList, token = false)
+    def fr0(a: SingleFragment*)(using Pos): Fragment =
+      SqlInterpolator.mkFragment(sc.parts, a, token = false)
   }
 }
 
