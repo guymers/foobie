@@ -1270,14 +1270,15 @@ object ConnectionPoolSpec extends ZIOSpecDefault {
             lazy val dead: StubConnection = new StubConnection(_ => true) {
               // a dead connection only fails a call once the network timeout passes. without the
               // timeout this returns, so the connection would be reused and the test fails
-              override def clearWarnings(): Unit = {
+              override def rollback(): Unit = {
                 if (dead.getNetworkTimeout == 200) throw new SQLException("timed out")
+                super.rollback()
               }
             }
             if (i == 0) dead else new StubConnection(_ => true)
           }
           (pool, created) = tuple
-          returned <- ZIO.scoped[Any](pool.get).exit
+          returned <- ZIO.scoped[Any](pool.get.map(_.setAutoCommit(false))).exit
           next <- ZIO.scoped[Any](pool.get).exit
           created <- awaitClosed(created, 1)
         } yield {
@@ -1352,13 +1353,16 @@ object ConnectionPoolSpec extends ZIOSpecDefault {
         for {
           tuple <- recordingPool(config.copy(size = 1, validationTimeout = 0.seconds)) { _ =>
             lazy val connection: StubConnection = new StubConnection(_ => true) {
-              override def clearWarnings(): Unit = during.set(connection.getNetworkTimeout)
+              override def rollback(): Unit = {
+                during.set(connection.getNetworkTimeout)
+                super.rollback()
+              }
             }
             connection.setNetworkTimeout((r: Runnable) => r.run(), 5000)
             connection
           }
           (pool, created) = tuple
-          _ <- ZIO.scoped[Any](pool.get)
+          _ <- ZIO.scoped[Any](pool.get.map(_.setAutoCommit(false)))
           _ <- ZIO.scoped[Any](pool.get)
           created <- created
         } yield {
