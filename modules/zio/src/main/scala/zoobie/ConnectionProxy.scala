@@ -80,14 +80,16 @@ private[zoobie] class ConnectionProxy(connection: Connection, resetTimeoutMillis
   override def close(): Unit = {
     if (state.compareAndSet(State.Open, State.Closing)) {
       try {
+        val inTransaction = !connection.getAutoCommit
+        val needsReset = inTransaction || autoCommit.isDefined || readOnly.isDefined || transactionIsolation.isDefined
         // Setting the timeout is local in JDBC drivers, they do not use the executor.
-        // With no reset timeout the connection keeps its own, which may not be zero.
-        val networkTimeout = if (resetTimeoutMillis > 0) {
+        // With no reset timeout, or when no rollback/state restoration is needed, keep the existing timeout.
+        val networkTimeout = if (needsReset && resetTimeoutMillis > 0) {
           val previous = connection.getNetworkTimeout
           connection.setNetworkTimeout(ConnectionProxy.directExecutor, resetTimeoutMillis)
           Some(previous)
         } else None
-        if (!connection.getAutoCommit) {
+        if (inTransaction) {
           connection.rollback()
         }
         // Restore auto-commit before other state: drivers may run SQL to change read-only or isolation,

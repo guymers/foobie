@@ -76,17 +76,21 @@ sealed abstract class Transactor { self =>
   }
 
   def interpret[A](io: ConnectionIO[A])(c: Connection): ZIO[Any, DatabaseError, A] = {
-    translate(c) { strategy.resource.use(_ => io) }
+    runOn(c, strategy.resource.use(_ => io))
       .mapError(DatabaseError(_))
   }
 
   def translate(c: Connection): ConnectionIO ~> Task = {
+    new (ConnectionIO ~> Task) {
+      override def apply[T](io: ConnectionIO[T]) = runOn(c, io)
+    }
+  }
+
+  private def runOn[A](c: Connection, io: ConnectionIO[A]): Task[A] = {
     given Monad[Task] = Transactor.sync
 
-    new (ConnectionIO ~> Task) {
-      override def apply[T](io: ConnectionIO[T]) = ZIO.blocking {
-        io.foldMap(interpreter).run(c)
-      }
+    ZIO.blocking {
+      io.foldMap(interpreter).run(c)
     }
   }
 

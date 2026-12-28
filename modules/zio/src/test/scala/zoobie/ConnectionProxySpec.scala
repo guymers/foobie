@@ -232,6 +232,56 @@ object ConnectionProxySpec extends ZIOSpecDefault {
 
       assertTrue(stub.numRollbacks == 0)
     },
+    test("skips network timeout calls on close when no state was changed and auto-commit is on") {
+      val timeoutReads = new java.util.concurrent.atomic.AtomicInteger(0)
+      val timeoutChanges = new java.util.concurrent.atomic.AtomicInteger(0)
+      val stub = new StubConnection(_ => true) {
+        override def getNetworkTimeout: Int = {
+          val _ = timeoutReads.incrementAndGet()
+          super.getNetworkTimeout
+        }
+        override def setNetworkTimeout(executor: java.util.concurrent.Executor, milliseconds: Int): Unit = {
+          val _ = timeoutChanges.incrementAndGet()
+          super.setNetworkTimeout(executor, milliseconds)
+        }
+      }
+      val c = proxy(stub)
+      c.close()
+
+      assertTrue(timeoutReads.get == 0) &&
+      assertTrue(timeoutChanges.get == 0) &&
+      assertTrue(c.reusable)
+    },
+    test("sets network timeout on close when state was changed even with auto-commit on") {
+      val readOnlyTimeout = new java.util.concurrent.atomic.AtomicInteger(-1)
+      lazy val readOnlyStub: StubConnection = new StubConnection(_ => true) {
+        override def setReadOnly(readOnly: Boolean): Unit = {
+          readOnlyTimeout.set(readOnlyStub.getNetworkTimeout)
+          super.setReadOnly(readOnly)
+        }
+      }
+      val readOnlyProxy = proxy(readOnlyStub)
+      readOnlyProxy.setReadOnly(true)
+      readOnlyProxy.close()
+
+      val isolationTimeout = new java.util.concurrent.atomic.AtomicInteger(-1)
+      lazy val isolationStub: StubConnection = new StubConnection(_ => true) {
+        override def setTransactionIsolation(level: Int): Unit = {
+          isolationTimeout.set(isolationStub.getNetworkTimeout)
+          super.setTransactionIsolation(level)
+        }
+      }
+      val isolationProxy = proxy(isolationStub)
+      isolationProxy.setTransactionIsolation(java.sql.Connection.TRANSACTION_SERIALIZABLE)
+      isolationProxy.close()
+
+      assertTrue(readOnlyTimeout.get == 1500) &&
+      assertTrue(readOnlyStub.getNetworkTimeout == 0) &&
+      assertTrue(readOnlyProxy.reusable) &&
+      assertTrue(isolationTimeout.get == 1500) &&
+      assertTrue(isolationStub.getNetworkTimeout == 0) &&
+      assertTrue(isolationProxy.reusable)
+    },
     test("unwraps to itself before the underlying connection while open") {
       val stub = new StubConnection(_ => true)
       val c = proxy(stub)
