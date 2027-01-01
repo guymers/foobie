@@ -182,7 +182,10 @@ object copymanager { module =>
   private val monad = FF.catsFreeMonadForFree[CopyManagerOp]
 
   // Typeclass instances for CopyManagerIO
-  given SyncCopyManagerIO: Sync[CopyManagerIO] =
+
+  // Must be an `implicit val` and not a `given`. The instances cats defines for `Free` are old-style implicits which,
+  // for callers using Scala 3.7+ (or 3.5+ with `-source:future`), are ambiguous with a `given`.
+  implicit val SyncCopyManagerIO: Sync[CopyManagerIO] =
     new Sync[CopyManagerIO] {
       override val rootCancelScope = CancelScope.Cancelable
       override def pure[A](x: A): CopyManagerIO[A] = monad.pure(x)

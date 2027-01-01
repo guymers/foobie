@@ -194,7 +194,10 @@ object nclob { module =>
   private val monad = FF.catsFreeMonadForFree[NClobOp]
 
   // Typeclass instances for NClobIO
-  given SyncNClobIO: Sync[NClobIO] =
+
+  // Must be an `implicit val` and not a `given`. The instances cats defines for `Free` are old-style implicits which,
+  // for callers using Scala 3.7+ (or 3.5+ with `-source:future`), are ambiguous with a `given`.
+  implicit val SyncNClobIO: Sync[NClobIO] =
     new Sync[NClobIO] {
       override val rootCancelScope = CancelScope.Cancelable
       override def pure[A](x: A): NClobIO[A] = monad.pure(x)

@@ -278,7 +278,10 @@ object sqlinput { module =>
   private val monad = FF.catsFreeMonadForFree[SQLInputOp]
 
   // Typeclass instances for SQLInputIO
-  given SyncSQLInputIO: Sync[SQLInputIO] =
+
+  // Must be an `implicit val` and not a `given`. The instances cats defines for `Free` are old-style implicits which,
+  // for callers using Scala 3.7+ (or 3.5+ with `-source:future`), are ambiguous with a `given`.
+  implicit val SyncSQLInputIO: Sync[SQLInputIO] =
     new Sync[SQLInputIO] {
       override val rootCancelScope = CancelScope.Cancelable
       override def pure[A](x: A): SQLInputIO[A] = monad.pure(x)
