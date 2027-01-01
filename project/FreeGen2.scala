@@ -343,7 +343,10 @@ class FreeGen2(managed: List[Class[?]], pkg: String, renames: Map[Class[?], Stri
     |  private val monad = FF.catsFreeMonadForFree[${opname}]
     |
     |  // Typeclass instances for ${ioname}
-    |  given Sync${ioname}: Sync[${ioname}] =
+    |
+    |  // Must be an `implicit val` and not a `given`. The instances cats defines for `Free` are old-style implicits which,
+    |  // for callers using Scala 3.7+ (or 3.5+ with `-source:future`), are ambiguous with a `given`.
+    |  implicit val Sync${ioname}: Sync[${ioname}] =
     |    new Sync[${ioname}] {
     |      override val rootCancelScope = CancelScope.Cancelable
     |      override def pure[A](x: A): ${ioname}[A] = monad.pure(x)

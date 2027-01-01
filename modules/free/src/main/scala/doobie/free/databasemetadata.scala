@@ -1024,7 +1024,10 @@ object databasemetadata { module =>
   private val monad = FF.catsFreeMonadForFree[DatabaseMetaDataOp]
 
   // Typeclass instances for DatabaseMetaDataIO
-  given SyncDatabaseMetaDataIO: Sync[DatabaseMetaDataIO] =
+
+  // Must be an `implicit val` and not a `given`. The instances cats defines for `Free` are old-style implicits which,
+  // for callers using Scala 3.7+ (or 3.5+ with `-source:future`), are ambiguous with a `given`.
+  implicit val SyncDatabaseMetaDataIO: Sync[DatabaseMetaDataIO] =
     new Sync[DatabaseMetaDataIO] {
       override val rootCancelScope = CancelScope.Cancelable
       override def pure[A](x: A): DatabaseMetaDataIO[A] = monad.pure(x)

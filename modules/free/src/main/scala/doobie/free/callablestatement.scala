@@ -1311,7 +1311,10 @@ object callablestatement { module =>
   private val monad = FF.catsFreeMonadForFree[CallableStatementOp]
 
   // Typeclass instances for CallableStatementIO
-  given SyncCallableStatementIO: Sync[CallableStatementIO] =
+
+  // Must be an `implicit val` and not a `given`. The instances cats defines for `Free` are old-style implicits which,
+  // for callers using Scala 3.7+ (or 3.5+ with `-source:future`), are ambiguous with a `given`.
+  implicit val SyncCallableStatementIO: Sync[CallableStatementIO] =
     new Sync[CallableStatementIO] {
       override val rootCancelScope = CancelScope.Cancelable
       override def pure[A](x: A): CallableStatementIO[A] = monad.pure(x)

@@ -175,7 +175,10 @@ object copyin { module =>
   private val monad = FF.catsFreeMonadForFree[CopyInOp]
 
   // Typeclass instances for CopyInIO
-  given SyncCopyInIO: Sync[CopyInIO] =
+
+  // Must be an `implicit val` and not a `given`. The instances cats defines for `Free` are old-style implicits which,
+  // for callers using Scala 3.7+ (or 3.5+ with `-source:future`), are ambiguous with a `given`.
+  implicit val SyncCopyInIO: Sync[CopyInIO] =
     new Sync[CopyInIO] {
       override val rootCancelScope = CancelScope.Cancelable
       override def pure[A](x: A): CopyInIO[A] = monad.pure(x)

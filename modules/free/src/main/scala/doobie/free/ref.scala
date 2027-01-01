@@ -144,7 +144,10 @@ object ref { module =>
   private val monad = FF.catsFreeMonadForFree[RefOp]
 
   // Typeclass instances for RefIO
-  given SyncRefIO: Sync[RefIO] =
+
+  // Must be an `implicit val` and not a `given`. The instances cats defines for `Free` are old-style implicits which,
+  // for callers using Scala 3.7+ (or 3.5+ with `-source:future`), are ambiguous with a `given`.
+  implicit val SyncRefIO: Sync[RefIO] =
     new Sync[RefIO] {
       override val rootCancelScope = CancelScope.Cancelable
       override def pure[A](x: A): RefIO[A] = monad.pure(x)
